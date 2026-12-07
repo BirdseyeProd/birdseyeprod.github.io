@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, shrink-to-fit=no">
 <meta name="theme-color" content="#1e2228">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -801,25 +801,47 @@ body.locked{overflow:hidden}
 .acc-status{font-size:12.5px;color:var(--muted);margin-bottom:12px}
 .modal-open .sync-chip,body:has(.modal-overlay.open) .sync-chip{display:none}
 
+/* ===== Stimmigere Akzente ===== */
+.goal-seg.done .goal-seg-fill{background:linear-gradient(135deg,#f0925c,var(--orange));box-shadow:0 2px 8px rgba(232,103,60,0.28)}
+
 /* ===== Handy-Ansicht ===== */
 @media (max-width:760px){
+  html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
   html{-webkit-text-size-adjust:100%}
   body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  .main,.view{max-width:100vw;overflow-x:clip}
+  img,svg,canvas{max-width:100%}
+  input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;display:block;text-align:left;min-height:46px}
+  input[type=date]::-webkit-date-and-time-value{text-align:left}
   .sidebar{top:auto;bottom:0;right:0;width:100%;min-height:0;height:calc(62px + env(safe-area-inset-bottom));flex-direction:row;align-items:stretch;padding:0 4px env(safe-area-inset-bottom);box-shadow:var(--sh-foot);z-index:800}
   .sidebar-logo,.nav-section{display:none!important}
   .nav-item{flex:1;flex-direction:column;justify-content:center;gap:3px;margin:0!important;padding:6px 0!important;border-radius:12px;font-size:9.5px;letter-spacing:.02em;text-align:center;min-width:0}
-  .nav-item .nav-icon{font-size:17px;margin:0!important;width:auto}
+  .nav-item .nav-icon{font-size:17px;margin:0!important;width:auto;line-height:1}
+  .nav-item:hover,.nav-item.active,.nav-item.active .nav-icon{transform:none!important}
+  .sidebar,.nav-item{font-size:9.5px!important}
   .main{margin-left:0}
   .view{padding:calc(16px + env(safe-area-inset-top)) 14px 22px}
   .sync-chip{top:calc(10px + env(safe-area-inset-top));right:12px;padding:5px 9px;font-size:10px}
-  .page-header{flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:18px;padding-right:96px}
-  .page-header>.btn{width:100%;justify-content:center}
-  .page-heading{font-size:24px}
-  .year-tabs{max-width:100%;overflow-x:auto}
-  .bento{grid-template-columns:1fr 1fr;gap:11px;margin-bottom:18px}
+  .page-header{flex-direction:column;align-items:stretch;gap:12px;margin-bottom:18px}
+  .page-header>div:first-child{padding-right:100px}
+  .page-header>.btn{width:100%;justify-content:center;min-height:44px}
+  .page-heading{font-size:25px}
+  .year-tabs{align-self:flex-start;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .year-tabs::-webkit-scrollbar{display:none}
+  .big-number{font-size:36px}
+  .goal-head{flex-wrap:wrap}
+  .analytics-card{padding:18px}
+  .map-head{gap:12px}
+  .map-ctrls{width:100%}
+  .map-seg{flex:1}
+  .map-seg button{flex:1;padding:0 6px}
+  .map-legend{flex-wrap:wrap;gap:8px 14px}
+  .map-hint{display:none}
+  .bento{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-bottom:18px}
+  .bento>*,.analytics-card,.chart-container,.map-stage,.map-body{min-width:0;max-width:100%}
   .card{padding:15px}
   .card-value{font-size:19px}
-  .analytics-grid{grid-template-columns:1fr;gap:12px}
+  .analytics-grid{grid-template-columns:minmax(0,1fr);gap:12px}
   .analytics-card.full{grid-column:auto}
   .map-ctrls{flex-wrap:wrap}
   .filter-bar{flex-wrap:wrap;gap:8px}
@@ -848,7 +870,9 @@ body.locked{overflow:hidden}
   #client-table td{grid-column:1/-1}
   #client-table td:last-child{display:flex;gap:6px;margin-top:6px}
   .table-wrap tbody td .btn-sm{min-height:34px;padding:0 12px;font-size:12.5px}
-  .table-wrap tbody td .btn-paid{flex:1 1 100%;justify-content:center;background:var(--green);color:#fff;font-weight:600;min-height:40px}
+  .table-wrap tbody td .btn-paid{flex:1 1 100%;justify-content:center;gap:8px;min-height:42px;color:var(--green);font-weight:600;background:var(--bg);box-shadow:var(--sh-out-sm)}
+  .table-wrap tbody td .btn-paid::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+  .table-wrap tbody td .btn-paid:active{box-shadow:var(--sh-in-sm)}
 
   /* Editor: Formular oben, Vorschau darunter (bleibt für PDF-Export gerendert) */
   .modal-split{flex-direction:column;height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -866,8 +890,14 @@ body.locked{overflow:hidden}
   .line-row>:nth-child(5){grid-column:3;grid-row:2}
   .line-row>:nth-child(6){grid-column:2/4;grid-row:3}
   .modal-preview-pane{flex:none;overflow:visible}
-  .preview-scroll{overflow-x:auto;align-items:flex-start;padding:14px}
-  #preview-scroll #doc-preview{min-width:794px}
+  .preview-toolbar{padding:12px 14px}
+  /* A4-Vorschau in echter Breite gerendert und auf Bildschirmbreite verkleinert – kein seitliches Scrollen.
+     Für den PDF-Export wird die Verkleinerung kurz aufgehoben (body.pdf-render). */
+  .preview-scroll{overflow:hidden;align-items:center;padding:12px 14px 20px}
+  #preview-scroll .preview-page{width:794px;flex:none;zoom:var(--pv-zoom,.44)}
+  body.pdf-render #preview-scroll .preview-page{zoom:1}
+  .total-block{margin-top:6px}
+  .ac-dropdown{max-width:calc(100vw - 28px)}
   .modal-sm{width:calc(100vw - 24px);max-height:calc(100dvh - 40px);overflow-y:auto;padding:20px}
   .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
 }
@@ -3419,11 +3449,11 @@ let s=dark?'<defs><filter id="map-glow" x="-50%" y="-50%" width="200%" height="2
 s+=mapDotsZoom(mapView,dark);
 mapItems=[];
 if(mapMode==='routes'){(routes||[]).forEach((segs,ri)=>{segs.forEach((sg,k)=>{const a=P(sg[0][0],sg[0][1]),b=P(sg[1][0],sg[1][1]);if(Math.hypot(a[0]-b[0],a[1]-b[1])<6)return;const d=mapArc(a,b);const dl=(ri*0.06+k*0.45).toFixed(2);s+=dark?`<path class="map-arc" pathLength="1" style="animation-delay:${dl}s" d="${d}" fill="none" stroke="#E8673C" stroke-width="3.2" stroke-opacity="0.35" filter="url(#map-glow)"/><path class="map-arc" pathLength="1" style="animation-delay:${dl}s" d="${d}" fill="none" stroke="#f39a74" stroke-width="1.3" stroke-opacity="0.9"/>`:`<path class="map-arc" pathLength="1" style="animation-delay:${dl}s" d="${d}" fill="none" stroke="#E8673C" stroke-width="4.5" stroke-opacity="0.13" filter="url(#map-glow)"/><path class="map-arc" pathLength="1" style="animation-delay:${dl}s" d="${d}" fill="none" stroke="#E8673C" stroke-width="1.4" stroke-opacity="0.78"/>`;});});}
-if(mapMode!=='clients'){jobs.forEach((j,i)=>{const p=P(j.lng,j.lat);if(!inV(p))return;const r=4.8+9*Math.sqrt(j.rev/maxRev);const idx=mapItems.push({k:'job',j})-1;const x=p[0].toFixed(1),y=p[1].toFixed(1),dl=(0.25+i*0.04).toFixed(2);
+if(mapMode!=='clients'){jobs.forEach((j,i)=>{const p=P(j.lng,j.lat);if(!inV(p))return;const r=3.4+6*Math.sqrt(j.rev/maxRev);const idx=mapItems.push({k:'job',j})-1;const x=p[0].toFixed(1),y=p[1].toFixed(1),dl=(0.25+i*0.04).toFixed(2);
 s+=`<g class="map-hit map-job" data-i="${idx}" style="animation-delay:${dl}s">`+(dark?`<circle cx="${x}" cy="${y}" r="${(r*1.9).toFixed(1)}" fill="#E8673C" opacity="0.4" filter="url(#map-glow)"/><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="#E8673C"/><circle cx="${x}" cy="${y}" r="${Math.max(r*.38,1.6).toFixed(1)}" fill="#fff4ec"/>`:`<circle cx="${x}" cy="${y}" r="${(r*2.1).toFixed(1)}" fill="none" stroke="#E8673C" stroke-opacity="0.3" stroke-width="1.2"/><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="#E8673C" stroke="${dark?'#262b32':'#f6f7f9'}" stroke-width="1.6"/>`)+`<circle cx="${x}" cy="${y}" r="${Math.max(r*2.1,12).toFixed(1)}" fill="transparent"/></g>`;});}
 if(mapMode!=='jobs'){const groups=[];clGeo.forEach(e=>{const p=P(e.g.lng,e.g.lat);if(!inV(p))return;const g=groups.find(g=>Math.hypot(g.p[0]-p[0],g.p[1]-p[1])<18);if(g){g.m.push(e);g.p=[(g.p[0]*(g.m.length-1)+p[0])/g.m.length,(g.p[1]*(g.m.length-1)+p[1])/g.m.length];}else groups.push({p,m:[e]});});
-const fg=dark?'#e7e9ed':'#39414d',bg=dark?'#262b32':'#e6eaef';const clLab=[];groups.forEach(g=>{const idx=mapItems.push({k:'cl',m:g.m})-1;const x=g.p[0].toFixed(1),y=g.p[1].toFixed(1);if(g.m.length>1){s+=`<g class="map-hit" data-i="${idx}"><circle cx="${x}" cy="${y}" r="13" fill="${bg}" stroke="${fg}" stroke-width="2.2"/><text x="${x}" y="${(g.p[1]+4.6).toFixed(1)}" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="13" font-weight="600" fill="${fg}">${g.m.length}</text></g>`;}else{s+=`<g class="map-hit" data-i="${idx}"><circle cx="${x}" cy="${y}" r="6.5" fill="${bg}" stroke="${fg}" stroke-width="2.4"/><circle cx="${x}" cy="${y}" r="13" fill="transparent"/></g>`;if(mapView!=='world'||z.s>=2.5){const nm0=g.m[0].c.name||'';const nm=nm0.length>22?nm0.slice(0,21)+'…':nm0;const w=nm.length*7.4;const cand=[[g.p[0]+11,g.p[0]+11+w,'start'],[g.p[0]-11-w,g.p[0]-11,'end']];const y=g.p[1];const ok=cand.find(c=>!clLab.some(q=>Math.abs(q.y-y)<17&&c[0]<q.x2&&c[1]>q.x1));if(ok){clLab.push({x1:ok[0],x2:ok[1],y});s+=`<text x="${(ok[2]==='start'?ok[0]:ok[1]).toFixed(1)}" y="${(y+4.5).toFixed(1)}" text-anchor="${ok[2]}" font-family="DM Sans,sans-serif" font-size="13" font-weight="600" fill="${fg}" style="pointer-events:none">${esc(nm)}</text>`;}}}});}
-if(mapMode!=='clients'){const placed=[];jobs.slice(0,mapView==='world'&&z.s<2?7:12).forEach(j=>{const p=P(j.lng,j.lat);if(p[0]<0||p[0]>v.w||p[1]<0||p[1]>v.h)return;if(placed.some(q=>Math.abs(q[0]-p[0])<90&&Math.abs(q[1]-p[1])<21))return;placed.push(p);const right=p[0]<v.w-150;const r=4.8+9*Math.sqrt(j.rev/maxRev);const nm=j.name.length>20?j.name.slice(0,19)+'…':j.name;s+=`<text x="${(p[0]+(right?r+8:-r-8)).toFixed(1)}" y="${(p[1]+4.5).toFixed(1)}" text-anchor="${right?'start':'end'}" font-family="DM Sans,sans-serif" font-size="12.5" font-weight="600" letter-spacing="0.08em" fill="${dark?'#b4bcc8':'#6b7484'}" style="pointer-events:none">${esc(nm.toUpperCase())}</text>`;});}
+const fg=dark?'#e7e9ed':'#39414d',bg=dark?'#262b32':'#e6eaef';const clLab=[];groups.forEach(g=>{const idx=mapItems.push({k:'cl',m:g.m})-1;const x=g.p[0].toFixed(1),y=g.p[1].toFixed(1);if(g.m.length>1){s+=`<g class="map-hit" data-i="${idx}"><circle cx="${x}" cy="${y}" r="10" fill="${bg}" stroke="${fg}" stroke-width="1.8"/><text x="${x}" y="${(g.p[1]+3.8).toFixed(1)}" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="11" font-weight="600" fill="${fg}">${g.m.length}</text></g>`;}else{s+=`<g class="map-hit" data-i="${idx}"><circle cx="${x}" cy="${y}" r="6.5" fill="${bg}" stroke="${fg}" stroke-width="2.4"/><circle cx="${x}" cy="${y}" r="13" fill="transparent"/></g>`;if(mapView!=='world'||z.s>=2.5){const nm0=g.m[0].c.name||'';const nm=nm0.length>22?nm0.slice(0,21)+'…':nm0;const w=nm.length*7.4;const cand=[[g.p[0]+11,g.p[0]+11+w,'start'],[g.p[0]-11-w,g.p[0]-11,'end']];const y=g.p[1];const ok=cand.find(c=>!clLab.some(q=>Math.abs(q.y-y)<17&&c[0]<q.x2&&c[1]>q.x1));if(ok){clLab.push({x1:ok[0],x2:ok[1],y});s+=`<text x="${(ok[2]==='start'?ok[0]:ok[1]).toFixed(1)}" y="${(y+4.5).toFixed(1)}" text-anchor="${ok[2]}" font-family="DM Sans,sans-serif" font-size="13" font-weight="600" fill="${fg}" style="pointer-events:none">${esc(nm)}</text>`;}}}});}
+if(mapMode!=='clients'){const placed=[];jobs.slice(0,mapView==='world'&&z.s<2?7:12).forEach(j=>{const p=P(j.lng,j.lat);if(p[0]<0||p[0]>v.w||p[1]<0||p[1]>v.h)return;if(placed.some(q=>Math.abs(q[0]-p[0])<90&&Math.abs(q[1]-p[1])<21))return;placed.push(p);const right=p[0]<v.w-150;const r=3.4+6*Math.sqrt(j.rev/maxRev);const nm=j.name.length>20?j.name.slice(0,19)+'…':j.name;s+=`<text x="${(p[0]+(right?r+8:-r-8)).toFixed(1)}" y="${(p[1]+4.5).toFixed(1)}" text-anchor="${right?'start':'end'}" font-family="DM Sans,sans-serif" font-size="12.5" font-weight="600" letter-spacing="0.08em" fill="${dark?'#b4bcc8':'#6b7484'}" style="pointer-events:none">${esc(nm.toUpperCase())}</text>`;});}
 svg.setAttribute('viewBox',`0 0 ${v.w} ${v.h}`);svg.innerHTML=s;
 const zr=document.getElementById('map-zoom-reset');if(zr)zr.style.visibility=z.s>1.001?'visible':'hidden';}
 function mapHideTip(){const t=document.getElementById('map-tip');if(t)t.classList.remove('show','pinned');mapPinned=false;}
@@ -3519,8 +3549,10 @@ async function fetchSince(since){
     const {data,error}=await q;if(error)throw error;rows.push(...data);if(data.length<step)break;from+=step;}
   return rows;
 }
+const SYNC_V=2;
 async function pull(){
   if(!live||!navigator.onLine)return;
+  if(LS.get('bs_sync_v',0)!==SYNC_V){LS.del('bs_pull_at');LS.set('bs_sync_v',SYNC_V);}
   try{const rows=await fetchSince(LS.get('bs_pull_at',null));if(rows.length)LS.set('bs_pull_at',rows[rows.length-1].updated_at);refresh(applyRemote(rows));if(state==='err')setState('ok');}
   catch(e){setState('err',e);}
 }
@@ -3549,13 +3581,13 @@ async function firstSync(){
   LS.set('bs_shadow',shadow);LS.set('bs_outbox',out);
   const touched=applyRemote(rows);ALL.forEach(c=>touched.add(c));
   if(rows.length)LS.set('bs_pull_at',rows[rows.length-1].updated_at);
-  LS.set('bs_synced_uid',user.id);
+  LS.set('bs_synced_uid',user.id);LS.set('bs_sync_v',SYNC_V);
   refresh(touched);
   if(up)toast(up+' lokale Einträge werden in die Cloud übernommen','success');
 }
 function subscribe(){
   if(channel||!sb||!user)return;
-  channel=sb.channel('records-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'records',filter:'owner=eq.'+user.id},p=>{const r=p.new;if(r&&r.coll){if(r.updated_at)LS.set('bs_pull_at',r.updated_at);refresh(applyRemote([r]));}}).subscribe();
+  channel=sb.channel('records-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'records',filter:'owner=eq.'+user.id},p=>{const r=p.new;if(r&&r.coll)refresh(applyRemote([r]));}).subscribe();
 }
 
 /* ---------- UI neu zeichnen, ohne laufende Eingaben zu stören ---------- */
@@ -3668,7 +3700,7 @@ async function logout(){
   if(n&&!confirm(n+' Änderungen sind noch nicht hochgeladen und gehen verloren. Trotzdem abmelden?'))return;
   if(!n&&!confirm('Abmelden? Die lokalen Daten auf diesem Gerät werden gelöscht. In der Cloud bleibt alles erhalten.'))return;
   try{if(channel)await sb.removeChannel(channel);await sb.auth.signOut();}catch(e){}
-  ['bs_docs','bs_clients','bs_settings','bs_geo','bs_ac','bs_shadow','bs_outbox','bs_pull_at','bs_synced_uid','bs_auth'].forEach(k=>LS.del(k));
+  ['bs_docs','bs_clients','bs_settings','bs_geo','bs_ac','bs_shadow','bs_outbox','bs_pull_at','bs_synced_uid','bs_sync_v','bs_auth'].forEach(k=>LS.del(k));
   location.reload();
 }
 
@@ -3701,6 +3733,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   boot();
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 });
+/* ---------- Handy: Vorschau einpassen; PDF immer in Originalgröße rendern ---------- */
+function pvFit(){document.documentElement.style.setProperty('--pv-zoom',Math.min(1,Math.max(.2,(window.innerWidth-28)/794)).toFixed(4));}
+pvFit();window.addEventListener('resize',pvFit);window.addEventListener('orientationchange',()=>setTimeout(pvFit,200));
+if(typeof window.html2canvas==='function'){const h2c=window.html2canvas;window.html2canvas=function(){document.body.classList.add('pdf-render');const p=h2c.apply(this,arguments);const done=()=>document.body.classList.remove('pdf-render');Promise.resolve(p).then(done,done);return p;};}
 return{changed,flush,pull,logout,exportBackup,importBackup,get user(){return user;}};
 })();
 
