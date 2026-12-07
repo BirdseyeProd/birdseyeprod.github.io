@@ -3484,7 +3484,7 @@ const ARR=['docs','clients'],OBJ=['settings','geo','ac'],ALL=[...ARR,...OBJ];
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){localStorage.setItem(k,JSON.stringify(v));},del(k){localStorage.removeItem(k);}};
 const lsKey=c=>c==='ac'?'bs_ac':'bs_'+c;
 const rk=(c,i)=>c+':'+i;
-let sb=null,user=null,unlocked=false,flushing=false,flushT=null,channel=null,state='idle',lastErr='';
+let sb=null,user=null,unlocked=false,live=false,connecting=false,flushing=false,flushT=null,channel=null,state='idle',lastErr='';
 try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'bs_auth'}});}catch(e){console.error('Supabase init',e);}
 
 /* ---------- lokale Sicht pro Sammlung ---------- */
@@ -3494,7 +3494,7 @@ function snapshot(c){
 }
 /* Aufruf aus SET()/saveAC(): Unterschied zur letzten bekannten Fassung → Outbox */
 function changed(c){
-  if(!ALL.includes(c))return;
+  if(!ALL.includes(c)||!LS.get('bs_synced_uid',null))return; // vor dem ersten Abgleich erfasst firstSync() den lokalen Stand
   const shadow=LS.get('bs_shadow',{}),out=LS.get('bs_outbox',{}),cur=snapshot(c);
   for(const id in cur){const k=rk(c,id),s=JSON.stringify(cur[id]);if(shadow[k]!==s){out[k]={coll:c,id,data:cur[id],deleted:false};shadow[k]=s;}}
   if(ARR.includes(c))for(const k of Object.keys(shadow)){if(k.startsWith(c+':')){const id=k.slice(c.length+1);if(!(id in cur)){out[k]={coll:c,id,data:null,deleted:true};delete shadow[k];}}}
@@ -3520,12 +3520,12 @@ async function fetchSince(since){
   return rows;
 }
 async function pull(){
-  if(!unlocked||!navigator.onLine)return;
+  if(!live||!navigator.onLine)return;
   try{const rows=await fetchSince(LS.get('bs_pull_at',null));if(rows.length)LS.set('bs_pull_at',rows[rows.length-1].updated_at);refresh(applyRemote(rows));if(state==='err')setState('ok');}
   catch(e){setState('err',e);}
 }
 async function flush(){
-  if(flushing||!unlocked||!user||!navigator.onLine){paint();return;}
+  if(flushing||!live||!user||!navigator.onLine){paint();return;}
   const items=Object.values(LS.get('bs_outbox',{}));if(!items.length){setState('ok');return;}
   flushing=true;setState('sync');
   try{
@@ -3578,6 +3578,7 @@ function paint(){
   let cls='ok',txt='Synchron';
   if(!unlocked){cls='off';txt='Gesperrt';}
   else if(!navigator.onLine){cls='off';txt=n?'Offline · '+n+' ausstehend':'Offline';}
+  else if(!live&&state!=='err'){cls='busy';txt='Verbinde…';}
   else if(state==='sync'||(n&&state!=='err')){cls='busy';txt='Synchronisiere…';}
   else if(state==='err'){cls='err';txt='Sync-Fehler';}
   el.className='sync-chip '+cls;el.querySelector('span').textContent=txt;el.title=state==='err'?lastErr:'';
@@ -3596,17 +3597,28 @@ function err(m){$('auth-msg').textContent=m;}
 async function boot(){
   paint();
   if(!sb){gate('login','Cloud-Bibliothek konnte nicht geladen werden.');return;}
+  /* Angemeldet bleiben: Gerät mit gespeicherter Sitzung öffnet sofort aus dem lokalen Stand,
+     die Sitzung wird im Hintergrund erneuert. Gesperrt wird nur bei echter Abmeldung. */
   const cached=LS.get('bs_auth',null);
-  if(!navigator.onLine&&cached&&cached.user&&LS.get('bs_synced_uid',null)===cached.user.id){user=cached.user;return open(true);}
-  gate('wait');
-  const {data:{session}}=await sb.auth.getSession();
-  if(!session){gate('login');return;}
-  user=session.user;await mfaStep();
+  const known=!!(cached&&cached.user&&LS.get('bs_synced_uid',null)===cached.user.id);
+  if(known){user=cached.user;unlock();}else gate('wait');
+  await connect();
+}
+async function connect(){
+  if(live||connecting)return;connecting=true;
+  try{
+    const {data:{session},error}=await sb.auth.getSession();
+    if(session){user=session.user;await mfaStep();return;}
+    if(error&&unlocked&&LS.get('bs_auth',null)){setState('err',error);return;} // Netz kurz weg: Sitzung bleibt, später erneut
+    lock();gate('login');
+  }catch(e){if(unlocked)setState('err',e);else gate('login',e.message||String(e));}
+  finally{connecting=false;}
 }
 async function mfaStep(){
   const {data,error}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
   if(error){gate('login',error.message);return;}
   if(data.currentLevel==='aal2')return open();
+  lock();
   if(data.nextLevel==='aal2'){gate('verify');return;}
   await startEnroll();
 }
@@ -3642,9 +3654,10 @@ async function verifyCode(ev,enroll){
   if(error){inp.value='';err('Code ungültig oder abgelaufen. Bitte neuen Code eingeben.');return;}
   inp.value='';const s=await sb.auth.getSession();user=s.data.session?.user||user;await open();
 }
-async function open(offline){
-  unlocked=true;$('auth-gate').classList.remove('open');document.body.classList.remove('locked');err('');paint();
-  if(offline)return;
+function unlock(){unlocked=true;$('auth-gate').classList.remove('open');document.body.classList.remove('locked');err('');paint();}
+function lock(){unlocked=false;live=false;if(channel){try{sb.removeChannel(channel);}catch(e){}channel=null;}paint();}
+async function open(){
+  unlock();if(live)return;live=true;paint();
   try{
     if(LS.get('bs_synced_uid',null)!==user.id)await firstSync();else await pull();
     subscribe();await flush();
@@ -3675,10 +3688,11 @@ function importBackup(file){
 }
 
 /* ---------- Lebenszyklus ---------- */
-window.addEventListener('online',()=>{paint();if(unlocked){pull();schedule(100);}});
+function wake(){paint();if(!unlocked)return;if(!live){connect();return;}pull();schedule(100);}
+window.addEventListener('online',wake);
 window.addEventListener('offline',paint);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&unlocked){pull();schedule(100);}});
-if(sb)sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_OUT'&&unlocked){unlocked=false;user=null;gate('login','Sitzung abgelaufen. Bitte neu anmelden.');}if(session)user=session.user;});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake();});
+if(sb)sb.auth.onAuthStateChange((ev,session)=>{if(session)user=session.user;if(ev==='SIGNED_OUT'&&(unlocked||live)){lock();gate('login','Sitzung beendet. Bitte neu anmelden.');}});
 document.addEventListener('DOMContentLoaded',()=>{
   try{$('auth-logo-img').src='data:image/png;base64,'+LOGO;}catch(e){}
   $('auth-login').addEventListener('submit',login);
