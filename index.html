@@ -804,6 +804,12 @@ body.locked{overflow:hidden}
 /* ===== Stimmigere Akzente ===== */
 .goal-seg.done .goal-seg-fill{background:linear-gradient(135deg,#f0925c,var(--orange));box-shadow:0 2px 8px rgba(232,103,60,0.28)}
 
+/* ===== Offene Rechnungen: zarter Rosé-Hauch (Variante B) ===== */
+:root{--open-red:#d9534f;--open-tint:rgba(217,83,79,.065)}
+body.dark{--open-red:#f06a6a;--open-tint:rgba(240,106,106,.08)}
+.badge.open{color:var(--open-red)}
+tbody tr:has(.badge.open){background:var(--open-tint)}
+
 /* ===== Handy-Ansicht ===== */
 @media (max-width:760px){
   html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
@@ -856,6 +862,7 @@ body.locked{overflow:hidden}
   .table-wrap table,.table-wrap tbody{display:block;width:100%}
   .table-wrap thead{display:none}
   .table-wrap tbody tr{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center;background:var(--bg);border-radius:14px;box-shadow:var(--sh-out-sm);padding:13px 14px;margin-bottom:11px}
+  .table-wrap tbody tr:has(.badge.open){background:linear-gradient(var(--open-tint),var(--open-tint)),var(--bg)}
   .table-wrap tbody td{display:block;padding:0!important;border:none!important;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .table-wrap tbody td[colspan]{grid-column:1/-1;text-align:center}
   #invoice-table td:nth-child(1),#dash-recent td:nth-child(1),#estimate-table td:nth-child(1){grid-column:1;grid-row:1;font-size:11.5px;color:var(--muted)}
@@ -901,6 +908,7 @@ body.locked{overflow:hidden}
   .modal-sm{width:calc(100vw - 24px);max-height:calc(100dvh - 40px);overflow-y:auto;padding:20px}
   .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
 }
+
 </style>
 </head>
 <body>
