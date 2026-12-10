@@ -482,7 +482,7 @@ body.dark .btn-primary:hover{box-shadow:6px 6px 16px rgba(12,14,17,0.6),-5px -5p
 body.dark .sidebar-logo img{filter:drop-shadow(2px 2px 4px rgba(0,0,0,.6))}
 body,.card,.analytics-card,.table-wrap,.btn,input,select,textarea,.sidebar,.settings-section,.year-tabs,.goal-track,.avg-chip,.badge{transition:background-color .35s var(--ease),color .35s var(--ease),box-shadow .35s var(--ease)}
 body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;display:flex;-webkit-font-smoothing:antialiased}
-@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes popIn{0%{opacity:0;transform:scale(.4)}60%{transform:scale(1.15)}100%{opacity:1;transform:scale(1)}}
 @keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
@@ -497,7 +497,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 .nav-icon{font-size:13px;width:16px;text-align:center;transition:transform .28s var(--ease)}
 .nav-section{font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:rgba(139,149,165,0.55);padding:16px 24px 6px}
 .main{margin-left:210px;flex:1;min-height:100vh;background:var(--bg)}
-.view{display:none;padding:34px}.view.active{display:block;animation:viewIn .38s var(--ease)}
+.view{display:none;padding:34px}.view.active{display:block;animation:viewIn .5s cubic-bezier(.22,.61,.36,1)}
 .page-title{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
 .page-header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:26px}
 .page-heading{font-size:28px;font-weight:500;letter-spacing:-.02em;color:var(--white)}
@@ -877,12 +877,12 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
 @media (max-width:760px){
   html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
   html{-webkit-text-size-adjust:100%}
-  body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   .main,.view{max-width:100vw;overflow-x:clip}
   img,svg,canvas{max-width:100%}
   input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;display:block;text-align:left;min-height:46px}
   input[type=date]::-webkit-date-and-time-value{text-align:left}
-  .sidebar{top:auto;bottom:0;right:0;width:100%;min-height:0;height:calc(62px + env(safe-area-inset-bottom));flex-direction:row;align-items:stretch;padding:0 4px env(safe-area-inset-bottom);box-shadow:var(--sh-foot);z-index:800}
+  .sidebar{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:12px;right:12px;width:auto;min-height:0;height:60px;flex-direction:row;align-items:stretch;padding:6px;border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh-out),0 12px 30px rgba(0,0,0,.26);z-index:800}
   .sidebar-logo,.nav-section{display:none!important}
   .nav-item{flex:1;flex-direction:column;justify-content:center;gap:3px;margin:0!important;padding:6px 0!important;border-radius:12px;font-size:9.5px;letter-spacing:.02em;text-align:center;min-width:0}
   .nav-item .nav-icon{font-size:17px;margin:0!important;width:auto;line-height:1}
@@ -978,7 +978,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
   .modal-overlay#modal-paid{align-items:flex-end}
   .paid-ask{width:100%;max-width:none;margin:0;border-radius:22px 22px 0 0;padding:24px 20px calc(18px + env(safe-area-inset-bottom))}
   .modal-sm{width:calc(100vw - 24px);max-height:calc(100dvh - 40px);overflow-y:auto;padding:20px}
-  .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(94px + env(safe-area-inset-bottom))}
 }
 
 </style>
