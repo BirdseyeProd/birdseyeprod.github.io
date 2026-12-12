@@ -4213,7 +4213,7 @@ const BF=(()=>{
         const since=new Date(Date.now()-400*DAY).toISOString();
         const rows=[];
         for(let from=0;;from+=1000){
-          const {data,error}=await sb.from('bank_tx').select('source,account,booked_at,amount,currency,counterparty,reference,description,kind,match,doc_id').gte('booked_at',since).order('booked_at',{ascending:false}).range(from,from+999);
+          const {data,error}=await sb.from('bank_tx').select('id,source,account,booked_at,amount,currency,counterparty,reference,description,kind,match,doc_id').gte('booked_at',since).order('booked_at',{ascending:false}).range(from,from+999);
           if(error)throw error;
           rows.push(...data);if(data.length<1000)break;
         }
@@ -4230,12 +4230,15 @@ const BF=(()=>{
   function internal(t){
     const k=(t.kind||'').toUpperCase();
     if(k==='CONVERSION'||k==='MONEY_ADDED')return true;
+    if(isDepotTx(t))return true;
     if(/^(converted|moved)\b/i.test(t.description||''))return true;
     if(/gesendet mit n26|sent from n26/i.test(t.reference||''))return true;
     if(OWN.test(t.counterparty||''))return true;
     if(amexConnected()&&/american express|amex/i.test(t.counterparty||''))return true; // Kartenabrechnung zählt dann nicht doppelt
     return false;
   }
+  /* Ein- und Auszahlungen Depot: im Depot-Eintrag als Buchungs-IDs hinterlegt */
+  const isDepotTx=t=>!!t.id&&assets().some(a=>a.kind==='depot'&&Array.isArray(a.transfers)&&a.transfers.includes(t.id));
   const amexConnected=()=>!!(state.amex&&state.amex.last_ok);
   const isEur=t=>(t.currency||'EUR')==='EUR';
 
@@ -4280,7 +4283,7 @@ const BF=(()=>{
     return hit!=null?hit:null;
   }
   function netAt(ts,T){
-    const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')).reduce((s,t)=>s+t.amount,0);
+    const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')&&!isDepotTx(t)).reduce((s,t)=>s+t.amount,0);
     const banks=T.banks-later;
     const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!((s=>s!=null&&s<=ts)(settledAt(d)))&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
     return banks+recv+T.depot+T.things-T.debts;
