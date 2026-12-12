@@ -4265,11 +4265,23 @@ const BF=(()=>{
     return {banks,depot,things,debts,recv,gross,net:gross-debts};
   }
   /* Verlauf: Kontostände rückwärts aus den Buchungen, offene Rechnungen je Stichtag, manuelle Werte konstant */
+  /* Wann das Geld einer Rechnung auf dem Konto war: verknüpfte Buchung, sonst Eingang mit exakt gleichem Betrag bis 14 Tage vor dem Bezahlt-Datum */
+  let settleCache=null;
+  function settledAt(d){
+    if(!settleCache||settleCache.tx!==tx){
+      const m={};tx.forEach(t=>{if(t.doc_id){const b=day(t.booked_at);if(!(m[t.doc_id]<=b))m[t.doc_id]=b;}});
+      settleCache={tx,m};
+    }
+    if(settleCache.m[d.id]!=null)return settleCache.m[d.id];
+    if(d.status!=='paid'||!d.paidDate)return null;
+    const p=day(d.paidDate),tot=Number(d.total);
+    const hit=tx.filter(t=>t.amount>0&&isEur(t)&&!internal(t)&&Math.abs(t.amount-tot)<0.01&&day(t.booked_at)<=p+DAY&&day(t.booked_at)>=p-14*DAY).map(t=>day(t.booked_at)).sort((x,y)=>y-x)[0];
+    return hit!=null?hit:null;
+  }
   function netAt(ts,T){
     const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')).reduce((s,t)=>s+t.amount,0);
     const banks=T.banks-later;
-    const booked={};tx.forEach(t=>{if(t.doc_id){const b=day(t.booked_at);if(!(booked[t.doc_id]<=b))booked[t.doc_id]=b;}});
-    const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!(booked[d.id]<=ts)&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
+    const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!(settledAt(d)<=ts)&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
     return banks+recv+T.depot+T.things-T.debts;
   }
   function month(){
