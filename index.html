@@ -4906,7 +4906,7 @@ const AN=(()=>{
       if(t.amount>0&&Math.round(a*100)%100!==0)h.push('krummer Betrag, typisch für einen Verkauf');
       const back=all.filter(o=>o!==t&&(o.amount>0)!==(t.amount>0)&&Math.abs(Math.abs(o.amount)-a)<0.01&&Math.abs(dt(o)-dt(t))<=60*864e5).sort((p,q)=>Math.abs(dt(p)-dt(t))-Math.abs(dt(q)-dt(t)))[0];
       if(back)h.push(`gleicher Betrag ${back.amount>0?'kam am '+fd(back)+' wieder rein':'ging am '+fd(back)+' raus'}`);
-      if(t.amount>0){const d=docs.find(d=>Math.abs(Number(d.total)-a)<0.01);if(d)h.push(`Betrag passt zu Rechnung ${esc(d.number)} · ${esc(d.clientName)}`);}
+      if(t.amount>0){const d=docs.find(d=>Math.abs(Number(d.total)-a)<0.01&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&Math.abs(new Date(d.paidDate)-dt(t))<=14*864e5)));if(d)h.push(`Betrag passt zu Rechnung ${esc(d.number)} · ${esc(d.clientName)}`);}
       return h;
     };
     const shown=revAll?list:list.slice(0,12);
