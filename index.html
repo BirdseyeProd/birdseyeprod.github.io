@@ -4230,6 +4230,8 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-avg span{font-size:12px}
 .an-legend i.an-dash{width:14px;height:0;border-radius:0;background:none;border-top:2px dashed var(--green)}
 .an-rhint{font-size:12px;color:var(--text);opacity:.8;margin-top:3px}
+.an-fadd{margin-top:18px;display:flex;flex-direction:column;gap:6px}
+.an-fadd select{font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:0;border-radius:10px;padding:9px 10px;box-shadow:var(--sh-in-sm);max-width:100%}
 .an-tile.lk{cursor:pointer;transition:box-shadow .15s}
 .an-tile.lk:hover{box-shadow:var(--sh-out-sm)}
 .an-track.in i{background:var(--green)}
@@ -4356,7 +4358,7 @@ const BF=(()=>{
           if(error)throw error;
           rows.push(...data);if(data.length<1000)break;
         }
-        state=s;tx=rows.map(r=>({...r,amount:Number(r.amount)}));loadedAt=Date.now();
+        state=s;tx=enrich(rows.map(r=>({...r,amount:Number(r.amount)})));loadedAt=Date.now();
         return true;
       }catch(e){console.warn('Bankdaten',e);return false;}
       finally{loading=null;}
@@ -4371,10 +4373,61 @@ const BF=(()=>{
      wenn sie unter Analytics → Prüfen als „echt“ markiert sind (rules.ok). */
   let okCache={raw:null,ok:{}};
   function okIds(){const raw=localStorage.getItem('bs_rules')||'';if(raw!==okCache.raw){let o={};try{o=(JSON.parse(raw||'{}')||{}).ok||{};}catch(e){}okCache={raw,ok:o};}return okCache.ok;}
-  function pending(t){return t.source==='n26'&&!!t.id&&!(t.counterparty||'').trim()&&!(t.reference||'').trim()&&(t.currency||'EUR')==='EUR'&&Math.abs(t.amount)>=100&&!okIds()[t.id]&&!baseInternal(t);}
+  function pending(t){return t.source==='n26'&&!!t.id&&t.sub!=='BOOK'&&t.sub!=='FEES'&&!(t.counterparty||'').trim()&&!(t.reference||'').trim()&&(t.currency||'EUR')==='EUR'&&Math.abs(t.amount)>=100&&!okIds()[t.id]&&!baseInternal(t);}
   function internal(t){return baseInternal(t)||pending(t);}
   const CRYPTO=/mercuryo|moonpay|bitpanda|coinbase|kraken|binance|bitvavo|bitstamp|bison|nexo|crypto\.com|foris dax|bybit|\bokx\b/i;
-  const isInvest=t=>CRYPTO.test((t.counterparty||'')+' '+(t.reference||''));
+  /* Aktien und Krypto über N26: Gegenkonto „Equities Settlement account“ bzw. Bitpanda, Verwendungszweck „N26 payment hold for buy …“ */
+  const INVREF=/^n26 (payment hold for buy|unconditional payment for sell|crypto (buy|unconditional)|cash dividend|tax refund)/i;
+  const isInvest=t=>CRYPTO.test((t.counterparty||'')+' '+(t.reference||''))||/equities settlement account|bitpanda/i.test(t.counterparty||'')||INVREF.test(t.reference||'');
+  const isStock=t=>/equities settlement account/i.test(t.counterparty||'')||/^n26 (payment hold for buy|unconditional payment for sell)/i.test(t.reference||'');
+  /* Namen, die die Bankschnittstelle nicht liefert, aus dem N26-CSV-Export (rules.names: Buchungs-ID → [Name, Verwendungszweck]) */
+  function enrich(list){
+    let nm={};try{nm=(JSON.parse(localStorage.getItem('bs_rules')||'{}')||{}).names||{};}catch(e){}
+    list.forEach(t=>{const x=nm[t.id];if(x&&!(t.counterparty||'').trim()){t.counterparty=x[0]||'';if(!(t.reference||'').trim())t.reference=x[1]||'';t.fromCsv=1;}});
+    return list;
+  }
+  function parseCsv(text,d){
+    const rows=[];let row=[],f='',q=false;
+    for(let i=0;i<text.length;i++){const c=text[i];
+      if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+      else if(c==='"')q=true;else if(c===d){row.push(f);f='';}else if(c==='\n'){row.push(f);rows.push(row);row=[];f='';}else if(c!=='\r')f+=c;}
+    if(f||row.length){row.push(f);rows.push(row);}
+    return rows;
+  }
+  const csvAmt=v=>{let x=String(v||'').replace(/\s|€/g,'').replace('−','-');if(/,\d{1,2}$/.test(x))x=x.replace(/\./g,'').replace(',','.');return Number(x);};
+  function importN26(text){
+    const first=text.split('\n')[0]||'';
+    const all=parseCsv(text,(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',');
+    const h=(all.shift()||[]).map(x=>x.trim().toLowerCase());
+    const col=re=>h.findIndex(x=>re.test(x));
+    const ci={d:col(/booking date|buchungsdatum|^datum$/),p:col(/partner name|zahlungsbeteiligter|empfänger|payee/),r:col(/payment reference|verwendungszweck/),a:col(/amount \(eur\)|^betrag/),k:col(/account name|kontoname/)};
+    if(ci.d<0||ci.p<0||ci.a<0)return {err:'Das sieht nicht nach einem N26-CSV-Export aus.'};
+    const own=new Set(['hauptkonto']);if(ci.k>=0)all.forEach(r=>{if(r[ci.k])own.add(r[ci.k].trim().toLowerCase());});
+    const ds=s=>Date.parse(String(s).trim().slice(0,10));
+    const rows=all.filter(r=>r.length>ci.a&&r[ci.d]).map(r=>({d:ds(r[ci.d]),p:(r[ci.p]||'').trim(),r:ci.r>=0?(r[ci.r]||'').trim():'',a:csvAmt(r[ci.a])}))
+      .filter(r=>r.p&&isFinite(r.a)&&isFinite(r.d)&&!own.has(r.p.toLowerCase())&&!/^von .+ nach /i.test(r.r));
+    const rr=DBo('rules'),names=rr.names||{},used=new Set(),mb={};
+    const cand=tx.filter(t=>t.source==='n26'&&t.id&&!(t.counterparty||'').trim()&&!(t.reference||'').trim()&&!names[t.id]);
+    let n=0;
+    cand.forEach(t=>{
+      const d=ds(t.booked_at);let best=-1,bd=Infinity;
+      rows.forEach((r,i)=>{if(used.has(i)||Math.abs(r.a-t.amount)>0.005)return;const dd=Math.abs(r.d-d);if(dd<=3*DAY&&dd<bd){bd=dd;best=i;}});
+      if(best<0)return;used.add(best);const r=rows[best];
+      names[t.id]=[r.p,r.r];n++;if(t.sub==='BOOK')mb[r.p]=(mb[r.p]||0)+1;
+    });
+    rr.names=names;const top=Object.entries(mb).sort((a,b)=>b[1]-a[1])[0];if(top)rr.mb=top[0];
+    SET('rules',rr);tx=enrich(tx.slice());
+    return {n,open:cand.length-n};
+  }
+  function importN26File(inp){
+    const f=inp&&inp.files&&inp.files[0];if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{const r=importN26(String(rd.result||''));inp.value='';
+      if(typeof toast==='function')toast(r.err||(r.n?r.n+' Buchungen mit Namen ergänzt':'Keine neuen Namen gefunden'),r.err?'error':'success');
+      if(typeof showView==='function'&&typeof currentView!=='undefined')showView(currentView);};
+    rd.readAsText(f,'utf-8');
+  }
+  const csvBtn=()=>`<label class="lnk" style="cursor:pointer;text-transform:none;letter-spacing:0;font-size:12px;display:inline">N26-CSV importieren<input type="file" accept=".csv,text/csv" style="display:none" onchange="BF.importN26File(this)"></label>`;
   function baseInternal(t){
     const k=(t.kind||'').toUpperCase();
     if(k==='CONVERSION'||k==='MONEY_ADDED')return true;
@@ -4463,7 +4516,7 @@ const BF=(()=>{
     return hit!=null?hit:null;
   }
   function netAt(ts,T){
-    const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')&&!isDepotTx(t)).reduce((s,t)=>s+t.amount,0);
+    const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')&&!isDepotTx(t)&&!isStock(t)).reduce((s,t)=>s+t.amount,0);
     const banks=T.banks-later;
     const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!((s=>s!=null&&s<=ts)(settledAt(d)))&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
     return banks+recv+T.depot+T.things-T.debts;
@@ -4665,8 +4718,8 @@ const BF=(()=>{
       <div class="fcard"><div class="row"><div><h2>N26</h2><div class="muted" style="font-size:13px">${(n.accounts||[]).length||'–'} Konten · über Enable Banking (PSD2) · nur Lesezugriff</div></div>${pill(!!n.session_id,n.last_error)}</div>
         <div class="ctiles">${t('Letzter Abruf',ago(n.last_ok))}${t('Rhythmus','2× täglich (7 und 19 Uhr)')}${t('Freigabe bis',until?until.toLocaleDateString('de-DE')+(daysLeft!=null&&daysLeft<=21?` <span class="neg">· noch ${daysLeft} Tage</span>`:''):'–')}</div>
         ${n.last_error?`<div class="neg" style="font-size:13px;margin-bottom:8px">${esc(n.last_error)}</div>`:''}
-        <div class="muted" style="font-size:12px">Die N26-Aktien laufen nicht über diese Schnittstelle. Sie werden unter Konten als Depot gepflegt.</div></div>
-      <div class="fcard"><div class="row"><div><h2>American Express</h2><div class="muted" style="font-size:13px">Kreditkarte Deutschland · kommt per CSV-Import</div></div>${pill(false)}</div></div>
+        <div class="muted" style="font-size:12px;line-height:1.5">Aktien- und Krypto-Buchungen über N26 erkennt die App automatisch als Investment, MoneyBeams als Überweisungen. Manche Namen liefert die Schnittstelle nicht, die ergänzt ein CSV-Export aus der N26-Web-App: ${csvBtn()}</div></div>
+      <div class="fcard"><div class="row"><div><h2>American Express</h2><div class="muted" style="font-size:13px">Kreditkarte Deutschland · keine Schnittstelle für deutsche Amex-Karten · die monatliche Abrechnung über N26 zählt als eine Ausgabe</div></div>${pill(false)}</div></div>
       <div class="fcard"><div class="row"><div><h2 style="font-size:14px">Rechnungen automatisch als bezahlt markieren</h2><div class="muted" style="font-size:13px;margin-top:4px">Aktiv · nur bei eindeutiger Zuordnung über Rechnungsnummer und Betrag</div></div><span class="pill ok">An</span></div></div>
       <div><button type="button" class="btn btn-ghost btn-sm" id="conn-sync" onclick="BF.syncNow()">Jetzt abrufen</button> <span class="muted" style="font-size:12px">N26 höchstens alle 6 Std. (Bank-Vorgabe)</span></div>`;
   }
@@ -4683,7 +4736,7 @@ const BF=(()=>{
   // nach dem Login einmal laden
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
-  return {load,linkDepot,unlinkDepot,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
+  return {load,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
 })();
 // ?n26=ok aus der Adresszeile entfernen
 if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
@@ -4705,7 +4758,7 @@ const AN=(()=>{
     ['Amex-Abrechnung',/american express|\bamex\b/i],
     ['Steuern & Abgaben',/finanzamt|bundeskasse|steuerverwaltung|rundfunk|beitragsservice|\birs\b|franchise tax/i],
     ['Versicherungen',/versicherung|allianz|\bhuk\b|\baxa\b|\bergo\b|april international|signal iduna|generali|debeka|barmenia|hansemerkur|continentale|europa verbund|krankenkasse|\baok\b|barmer|\bdak\b|insurance/i],
-    ['Wohnen & Energie',/miete|vermieter|hausverwaltung|stadtwerke|mainova|strom|energie|\be\.?on\b|vattenfall/i],
+    ['Wohnen & Energie',/miete|vermieter|hausverwaltung|garagenmax|stellplatz|selfstorage|lagerraum|stadtwerke|mainova|strom|energie|\be\.?on\b|vattenfall/i],
     ['Telefon & Internet',/telekom|vodafone|\bo2\b|telefonica|1&1|1und1|congstar|fraenk/i],
     ['Software & Abos',/adobe|google|spotify|netflix|frame\.io|dropbox|apple\.com|itunes|icloud|openai|chatgpt|claude\.ai|anthropic|lemsqzy|framebird|notion|microsoft|github|vimeo|youtube|figma|canva|squarespace|\bwix\b|supabase|disney|prime video|audible|patreon|envato|artlist|musicbed|epidemic/i],
     ['Equipment & Technik',/teltec|b&h|bhphoto|smallrig|røde|\brode\b|\bsony\b|\bdji\b|apple store|calumet|foto ?koch|adorama|thomann|cyberport|media ?markt|saturn|tilta|blackmagic|sennheiser|aputure|nanlite|peak design|sandisk|gopro|hasselblad|vespid|tamron|kameraexpr|coolblue|nimmfilm/i],
@@ -4729,6 +4782,8 @@ const AN=(()=>{
     const d=t.description||'';
     if(!s){const m=d.match(/(?:issued by|to|from)\s+(.+)$/i);s=m?m[1]:d;}
     if(/^pmnt$/i.test(s))s='';
+    if(!s&&t.source==='n26'&&t.sub==='BOOK'){const mb=R().mb;return 'MoneyBeam'+(mb?' · '+mb:'');}
+    if(!s)s=(t.reference||'').trim();
     return s.replace(/^paypal\s*\*\s*/i,'')||'Unbekannt';
   }
   function key(t){
@@ -4739,6 +4794,7 @@ const AN=(()=>{
   function cat(t){
     const r=R().cat,k=key(t);
     if(r[k])return r[k];
+    if(t.source==='n26'&&t.sub==='BOOK'&&!(t.counterparty||'').trim())return 'Überweisungen an Personen';
     const s=[t.counterparty,t.description,t.reference].join(' ');
     for(const [c,re] of CATS)if(re.test(s))return c;
     const n=(t.counterparty||'').trim();
@@ -4791,15 +4847,22 @@ const AN=(()=>{
   const paidDocs=(y,m)=>DB('docs').filter(d=>d.type!=='estimate'&&d.status==='paid'&&d.paidDate&&(()=>{const x=new Date(d.paidDate);return x.getFullYear()===y&&(m==null||x.getMonth()===m);})());
 
   /* ---------- Fixkosten erkennen ---------- */
+  const fkey=t=>key(t).replace(/\./g,' ').replace(/\s+/g,' ').trim();
   function fixed(){
-    const r=R().fixNo,lim=new Date(now.getFullYear(),now.getMonth()-6,1);
+    const r=R().fixNo,yes=R().fixYes||{},lim=new Date(now.getFullYear(),now.getMonth()-6,1),lim12=new Date(now.getFullYear()-1,now.getMonth(),1);
     const g={};
-    T().filter(t=>t.amount<0&&real(t)&&dt(t)>=lim).forEach(t=>{const k=key(t);(g[k]=g[k]||[]).push(t);});
+    T().filter(t=>t.amount<0&&real(t)&&dt(t)>=(yes[fkey(t)]?lim12:lim)).forEach(t=>{const k=fkey(t);(g[k]=g[k]||[]).push(t);});
     const res=[];
     Object.entries(g).forEach(([k,list])=>{
-      if(r[k])return;
+      if(r[k]||list.some(t=>r[key(t)]))return;
       list.sort((a,b)=>dt(a)-dt(b));
       const mk=new Set(list.map(t=>dt(t).getFullYear()*12+dt(t).getMonth()));
+      if(yes[k]){ // von dir als Fixkosten markiert: typischer Monatsbetrag = Median der Abbuchungen
+        const a=list.map(t=>Math.abs(t.amount)).sort((x,y)=>x-y),lastT=list[list.length-1];
+        const curM=now.getFullYear()*12+now.getMonth(),lastM=dt(lastT).getFullYear()*12+dt(lastT).getMonth();
+        res.push({key:k,name:name(lastT),cat:cat(lastT),amt:a[Math.floor(a.length/2)],chg:0,since:'',day:dt(lastT).getDate(),src:lastT.source==='wise'?'Wise':'N26',months:mk.size,paidNow:lastM===curM,manual:true});
+        return;
+      }
       if(mk.size<3||list.length>mk.size*1.5)return;
       const amts=list.map(t=>Math.abs(t.amount)).sort((a,b)=>a-b),med=amts[Math.floor(amts.length/2)];
       const last3=list.slice(-3).map(t=>Math.abs(t.amount));
@@ -4864,7 +4927,8 @@ const AN=(()=>{
     body.querySelectorAll('[data-rdone]').forEach(e=>e.onclick=()=>{revDone=!revDone;paint();});
     body.querySelectorAll('[data-rall]').forEach(e=>e.onclick=()=>{revAll=!revAll;paint();});
     if(tab==='cashflow')bindBars();
-    body.querySelectorAll('[data-nofix]').forEach(e=>e.onclick=()=>{const r=rules();r.fixNo[e.dataset.nofix]=true;SET('rules',r);if(typeof toast==='function')toast('Nicht mehr als Fixkosten geführt','success');paint();});
+    body.querySelectorAll('[data-fixadd]').forEach(e=>e.onchange=()=>{if(!e.value)return;const r=rules();r.fixYes=r.fixYes||{};r.fixYes[e.value]=true;delete r.fixNo[e.value];SET('rules',r);if(typeof toast==='function')toast('Als Fixkosten geführt','success');paint();});
+    body.querySelectorAll('[data-nofix]').forEach(e=>e.onclick=()=>{const r=rules();r.fixNo[e.dataset.nofix]=true;if(r.fixYes)delete r.fixYes[e.dataset.nofix];SET('rules',r);if(typeof toast==='function')toast('Nicht mehr als Fixkosten geführt','success');paint();});
   }
 
   /* ---------- Bausteine ---------- */
@@ -5011,7 +5075,7 @@ const AN=(()=>{
     const drow=t=>{const dep=BF._t.isDepotTx(t);return `<div class="line an-rv"><div>${head(t)}<div class="an-rhint"><span class="an-st ${dep?'dep':'real'}">${dep?'Depot · zählt nicht':realL(t)+' · zählt mit'}</span></div></div><div class="an-rbtn">${dep?btn(t,'real',realL(t),'an-keep'):btn(t,'depot','Doch Depot')}${btn(t,'open','Zurücksetzen','an-keep')}</div></div>`;};
     const shown=revAll?list:list.slice(0,12);
     return `<section class="fcard an-review"><div class="row"><h2>Prüfen: Buchungen ohne Empfänger</h2><span class="muted" style="font-size:13px">${list.length?`${list.length} offen · ${eur(inn)} rein · ${eur(out)} raus`:'alles zugeordnet'}</span></div>
-      ${list.length?`<div class="muted" style="font-size:13px;margin-top:4px;line-height:1.5">N26 gibt bei diesen Buchungen über die Bankschnittstelle weder Empfänger noch Zweck weiter. Das Muster passt zu Käufen und Verkäufen im N26-Depot. Deshalb zählen sie vorerst <b>nicht</b> als Einnahme oder Ausgabe. War eine davon echt, markiere sie. Den Empfänger findest du in der N26-App, wenn du den Betrag in die Suche eingibst.</div>
+      ${list.length?`<div class="muted" style="font-size:13px;margin-top:4px;line-height:1.5">N26 gibt bei diesen Buchungen über die Bankschnittstelle weder Empfänger noch Zweck weiter. Das Muster passt zu Käufen und Verkäufen im N26-Depot. Deshalb zählen sie vorerst <b>nicht</b> als Einnahme oder Ausgabe. War eine davon echt, markiere sie. Den Empfänger findest du in der N26-App, wenn du den Betrag in die Suche eingibst, oder du ergänzt alle Namen auf einmal: ${BF.csvBtn()}</div>
       ${shown.map(row).join('')}
       ${list.length>12?`<button type="button" class="lnk an-hint" data-rall="1">${revAll?'Weniger anzeigen':'Alle '+list.length+' anzeigen'}</button>`:''}`:''}
       ${done.length?`<div class="an-done"><button type="button" class="lnk an-hint" data-rdone="1">${revDone?'Zugeordnete ausblenden':'Bereits zugeordnet ('+done.length+') · ändern'}</button>${revDone?done.map(drow).join(''):''}</div>`:''}</section>`;
@@ -5052,9 +5116,12 @@ const AN=(()=>{
     const due=F.filter(f=>!f.paidNow&&f.day>now.getDate()).sort((a,b)=>a.day-b.day);
     const rows=Object.entries(groups).sort((a,b)=>b[1].reduce((s,f)=>s+f.amt,0)-a[1].reduce((s,f)=>s+f.amt,0)).map(([c,l])=>
       `<div class="an-fgroup"><div class="row"><span class="lbl">${esc(c)}</span><b class="num">${eur(l.reduce((s,f)=>s+f.amt,0),2)}</b></div>${l.map(f=>
-        `<div class="line"><div><div style="font-weight:600">${esc(f.name)}${f.chg?` <em class="${f.chg>0?'neg':'pos'}">${f.chg>0?'+':'−'} ${eur(Math.abs(f.chg),2)} seit ${f.since}</em>`:''}${f.months===3?' <span class="tag">neu erkannt</span>':''}</div><div class="muted" style="font-size:12px">monatlich · zum ${f.day}. · ${f.src} · <a href="#" class="an-nofix" data-nofix="${esc(f.key)}">keine Fixkosten</a></div></div><span class="num" style="font-weight:600">${eur(f.amt,2)}</span></div>`).join('')}</div>`).join('');
-    return `<div class="an-grid"><section class="fcard an-wide2"><div class="lbl">Automatisch erkannt</div>${rows||'<div class="empty">Noch keine wiederkehrenden Abbuchungen erkannt. Dafür braucht es mindestens drei Monate Bankdaten.</div>'}
-      <div class="muted an-hint">Erkannt wird, was mindestens drei Monate lang mit ähnlichem Betrag abgebucht wurde. Amex-Abos erscheinen, sobald Amex verbunden ist.</div></section>
+        `<div class="line"><div><div style="font-weight:600">${esc(f.name)}${f.chg?` <em class="${f.chg>0?'neg':'pos'}">${f.chg>0?'+':'−'} ${eur(Math.abs(f.chg),2)} seit ${f.since}</em>`:''}${f.manual?' <span class="tag">von dir</span>':f.months===3?' <span class="tag">neu erkannt</span>':''}</div><div class="muted" style="font-size:12px">monatlich · zuletzt am ${f.day}. · ${f.src} · <a href="#" class="an-nofix" data-nofix="${esc(f.key)}">keine Fixkosten</a></div></div><span class="num" style="font-weight:600">${eur(f.amt,2)}</span></div>`).join('')}</div>`).join('');
+    return `<div class="an-grid"><section class="fcard an-wide2"><div class="lbl">Verträge</div>${rows||'<div class="empty">Noch keine wiederkehrenden Abbuchungen erkannt. Dafür braucht es mindestens drei Monate Bankdaten.</div>'}
+      ${(()=>{const inF=new Set(F.map(f=>f.key)),c={};T().filter(t=>t.amount<0&&real(t)&&dt(t)>=new Date(now.getFullYear()-1,now.getMonth(),1)).forEach(t=>{const k=fkey(t);if(inF.has(k))return;(c[k]=c[k]||{n:name(t),l:[]}).l.push(Math.abs(t.amount));});
+        const opts=Object.entries(c).filter(([k,v])=>v.l.length>=2).sort((a,b)=>b[1].l.length-a[1].l.length).slice(0,60);
+        return opts.length?`<div class="an-fadd"><label for="an-fadd" class="lbl">Fehlt ein Vertrag?</label><select id="an-fadd" data-fixadd="1"><option value="">Händler auswählen …</option>${opts.map(([k,v])=>{const a=v.l.slice().sort((x,y)=>x-y);return `<option value="${esc(k)}">${esc(v.n)} · ${v.l.length}× · typisch ${eur(a[Math.floor(a.length/2)],2)}</option>`;}).join('')}</select></div>`:'';})()}
+      <div class="muted an-hint">Erkannt wird, was mindestens drei Monate lang mit ähnlichem Betrag abgebucht wurde. Unregelmäßig abgebuchte Verträge fügst du oben selbst hinzu. Amex-Abos sind in der Amex-Abrechnung enthalten.</div></section>
       <div class="an-side"><section class="fcard"><div class="lbl">Fixkosten pro Monat</div><div class="an-big num">${eur(fsum,2)}</div><div class="muted" style="font-size:13px">${F.length} Vertr${F.length===1?'ag':'äge'} · ${eur(fsum*12)} im Jahr${avgOut?` · ${Math.round(fsum/avgOut*100)} % deiner Ausgaben`:''}</div></section>
       <section class="fcard"><div class="row"><h2>Noch fällig im ${MONL[now.getMonth()]}</h2><b class="num">${eur(due.reduce((s,f)=>s+f.amt,0),2)}</b></div>${due.map(f=>`<div class="line"><span>${String(f.day).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}. ${esc(f.name)}</span><span class="num">${eur(f.amt,2)}</span></div>`).join('')||'<div class="empty">Alles für diesen Monat ist schon abgebucht.</div>'}</section></div></div>`;
   }
