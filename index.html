@@ -4281,7 +4281,7 @@ const BF=(()=>{
   function netAt(ts,T){
     const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')).reduce((s,t)=>s+t.amount,0);
     const banks=T.banks-later;
-    const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!(settledAt(d)<=ts)&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
+    const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!((s=>s!=null&&s<=ts)(settledAt(d)))&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
     return banks+recv+T.depot+T.things-T.debts;
   }
   function month(){
@@ -4316,7 +4316,7 @@ const BF=(()=>{
     $('nw-debts').className='num'+(T.debts?' neg':'');
     // Veränderung 30 Tage
     if(tx.length){
-      const d30=T.net-netAt(Date.now()-30*DAY,T);
+      const d30=T.net-netAt(new Date(Date.now()-30*DAY).setHours(23,59,59,999),T);
       const base=T.net-d30;
       const pct=base?d30/Math.abs(base)*100:0;
       $('nw-delta').innerHTML=`<span class="num ${d30>=0?'pos':'neg'}" style="font-weight:600">${signEur(d30)} (${(pct>=0?'+':'−')+Math.abs(pct).toLocaleString('de-DE',{maximumFractionDigits:1})} %)</span><span class="muted">seit 30 Tagen</span>`;
