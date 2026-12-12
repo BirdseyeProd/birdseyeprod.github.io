@@ -4230,6 +4230,20 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-avg span{font-size:12px}
 .an-legend i.an-dash{width:14px;height:0;border-radius:0;background:none;border-top:2px dashed var(--green)}
 .an-rhint{font-size:12px;color:var(--text);opacity:.8;margin-top:3px}
+.an-tile.lk{cursor:pointer;transition:box-shadow .15s}
+.an-tile.lk:hover{box-shadow:var(--sh-out-sm)}
+.an-track.in i{background:var(--green)}
+.an-src-g{display:flex;flex-direction:column;gap:10px}
+.an-src-g+.an-src-g{margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
+.an-src-g>.row.lbl{font-size:11px}
+.an-src-g [data-src]{cursor:pointer}
+.an-srcl{margin:-4px 0 4px 8px;padding-left:10px;border-left:2px solid var(--line)}
+.an-recon{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:6px}
+.an-recon em{font-style:normal;font-size:12px;margin-left:4px}
+#an-income{scroll-margin-top:20px;transition:box-shadow .3s}
+#an-income.an-flash{box-shadow:var(--sh-out),0 0 0 2px var(--green)}
+.an-done{margin-top:6px;border-top:1px solid var(--line);padding-top:4px}
+.an-st{font-weight:600}.an-st.dep{color:var(--muted)}.an-st.real{color:var(--green)}
 .an-rv .an-rbtn{flex-shrink:0}
 @media (max-width:760px){.an-rv{flex-direction:column;align-items:stretch;gap:8px}.an-rv .an-rbtn{gap:18px;justify-content:flex-start}}
 .an-legend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 14px;font-size:12px;color:var(--muted)}
@@ -4359,6 +4373,8 @@ const BF=(()=>{
   function okIds(){const raw=localStorage.getItem('bs_rules')||'';if(raw!==okCache.raw){let o={};try{o=(JSON.parse(raw||'{}')||{}).ok||{};}catch(e){}okCache={raw,ok:o};}return okCache.ok;}
   function pending(t){return t.source==='n26'&&!!t.id&&!(t.counterparty||'').trim()&&!(t.reference||'').trim()&&(t.currency||'EUR')==='EUR'&&Math.abs(t.amount)>=100&&!okIds()[t.id]&&!baseInternal(t);}
   function internal(t){return baseInternal(t)||pending(t);}
+  const CRYPTO=/mercuryo|moonpay|bitpanda|coinbase|kraken|binance|bitvavo|bitstamp|bison|nexo|crypto\.com|foris dax|bybit|\bokx\b/i;
+  const isInvest=t=>CRYPTO.test((t.counterparty||'')+' '+(t.reference||''));
   function baseInternal(t){
     const k=(t.kind||'').toUpperCase();
     if(k==='CONVERSION'||k==='MONEY_ADDED')return true;
@@ -4368,6 +4384,7 @@ const BF=(()=>{
     if(t.source==='n26'&&/^von .+ nach .+/i.test(t.reference||''))return true; // N26: zwischen eigenen Konten und Spaces
     if(t.id&&pairs().has(t.id))return true;
     if(OWN.test(t.counterparty||''))return true;
+    if(isInvest(t))return true; // Krypto-Plattformen: Investment, keine Ausgabe oder Einnahme
     if(amexConnected()&&/american express|amex/i.test(t.counterparty||''))return true; // Kartenabrechnung zählt dann nicht doppelt
     return false;
   }
@@ -4392,6 +4409,11 @@ const BF=(()=>{
     pairCache={tx,set};return set;
   }
   /* Buchung dem Depot zuordnen (Ein- oder Auszahlung) */
+  function unlinkDepot(id){
+    const A=DB('assets');let ch=false;
+    A.forEach(a=>{if(a&&a.kind==='depot'&&Array.isArray(a.transfers)&&a.transfers.includes(id)){a.transfers=a.transfers.filter(x=>x!==id);ch=true;}});
+    if(ch)SET('assets',A);return ch;
+  }
   function linkDepot(id){
     const A=DB('assets'),d=A.find(a=>a&&!a.deleted&&a.kind==='depot');
     if(!d)return false;
@@ -4449,6 +4471,7 @@ const BF=(()=>{
   let monP='m';
   function month(){
     const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+    if(typeof AN!=='undefined'&&AN.flows){const f=AN.flows(y,monP==='y'?null:m);return {name:monP==='y'?'Jahr '+y:now.toLocaleDateString('de-DE',{month:'long'}),ein:f.ein,aus:f.aus,net:f.ein-f.aus};}
     const inM=tx.filter(t=>{const d=new Date(t.booked_at);return d.getFullYear()===y&&(monP==='y'||d.getMonth()===m)&&isEur(t)&&!internal(t);});
     const ein=inM.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0);
     const aus=-inM.filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0);
@@ -4586,7 +4609,7 @@ const BF=(()=>{
       const tiles=selAcc==='wise'
         ? Object.values(st.balances||{}).map(b=>`<div class="finset"><small class="muted">${esc(b.currency)}</small><b class="num">${new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}).format(b.amount)} ${b.currency==='EUR'?'€':b.currency==='USD'?'$':b.currency==='GBP'?'£':esc(b.currency)}</b></div>`).join('')
         : (st.accounts||[]).map(a=>({a,b:(st.balances||{})[a.uid]})).filter(x=>x.b&&x.b.amount).map(x=>`<div class="finset"><small class="muted">${esc(x.a.label.replace(/^n26:/,'').replace('Laurens Georg Saggau','Konto'))}</small><b class="num">${eur(x.b.amount,2)}</b></div>`).join('');
-      const last=mine.slice(0,8).map(t=>`<div class="line"><div><div style="font-weight:600">${esc(t.counterparty||t.description||'Buchung')}</div><div class="muted" style="font-size:12px">${new Date(t.booked_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}${pending(t)?' · ohne Empfänger':internal(t)?' · Umbuchung':''}${t.match==='auto'?' · <span class="pos" style="font-weight:600">Rechnung bezahlt ✓</span>':''}</div></div><span class="num ${t.amount>0?'pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}</span></div>`).join('');
+      const last=mine.slice(0,8).map(t=>`<div class="line"><div><div style="font-weight:600">${esc(t.counterparty||t.description||'Buchung')}</div><div class="muted" style="font-size:12px">${new Date(t.booked_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}${pending(t)?' · ohne Empfänger':isDepotTx(t)||isInvest(t)?' · Investment':internal(t)?' · Umbuchung':''}${t.match==='auto'?' · <span class="pos" style="font-weight:600">Rechnung bezahlt ✓</span>':''}</div></div><span class="num ${t.amount>0?'pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}</span></div>`).join('');
       h=`<div class="row"><div><h2 style="font-size:18px">${selAcc==='wise'?'Wise · Birdseye Productions LLC':'N26'}</h2><div class="muted" style="font-size:13px;margin-top:2px">nur Lesezugriff · ${selAcc==='wise'?'alle 15 Min. abgerufen':'2× täglich abgerufen'} · zuletzt ${ago(st.last_ok)}</div></div><button type="button" class="lnk" onclick="showView('settings')">Verbindung</button></div>
         <div class="ktiles">${tiles||'<div class="muted">Kontostand folgt beim nächsten Abruf</div>'}</div>
         <div class="muted" style="font-size:13px">Eingänge ${new Date().getFullYear()} ohne Umbuchungen<div class="num pos" style="font-size:17px;font-weight:700">${eur(ein)}</div></div>
@@ -4660,7 +4683,7 @@ const BF=(()=>{
   // nach dem Login einmal laden
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
-  return {load,linkDepot,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
+  return {load,linkDepot,unlinkDepot,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
 })();
 // ?n26=ok aus der Adresszeile entfernen
 if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
@@ -4675,7 +4698,7 @@ const AN=(()=>{
   const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
   const MONL=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
   const now=new Date();
-  let P={y:now.getFullYear(),m:null},tab='cashflow',selCat=null;
+  let P={y:now.getFullYear(),m:null},tab='cashflow',selCat=null,selSrc=null,focusIn=false;
 
   /* ---------- Kategorien ---------- */
   const CATS=[
@@ -4729,9 +4752,29 @@ const AN=(()=>{
   const dt=t=>new Date(t.booked_at);
   const real=t=>(t.currency||'EUR')==='EUR'&&!BF._t.internal(t);
   const inPer=(t,y,m)=>{const d=dt(t);return d.getFullYear()===y&&(m==null||d.getMonth()===m);};
-  const outs=(y,m)=>T().filter(t=>t.amount<0&&real(t)&&inPer(t,y,m));
-  const ins=(y,m)=>T().filter(t=>t.amount>0&&real(t)&&inPer(t,y,m));
+  /* Zahlungseingang ↔ bezahlte Rechnung: verknüpfte Buchung, sonst gleicher Betrag bis 14 Tage ums Bezahlt-Datum,
+     sonst Eingang ±3 Tage ums Bezahlt-Datum mit 80–100 % des Betrags (Abweichung wird angezeigt) */
+  let imc={tx:null,docs:null,map:null};
+  function invMatch(){
+    const raw=localStorage.getItem('bs_docs')||'';
+    if(imc.tx===T()&&imc.docs===raw)return imc.map;
+    const docs=DB('docs').filter(d=>d.type!=='estimate'&&d.status==='paid'&&d.paidDate&&Number(d.total)>0);
+    const inc=T().filter(t=>t.amount>0&&real(t));
+    const map=new Map(),used=new Set(),D=864e5;
+    inc.forEach(t=>{if(t.doc_id){const d=docs.find(x=>x.id===t.doc_id);if(d&&!used.has(d.id)){map.set(t.id,{d,diff:Number(d.total)-t.amount});used.add(d.id);}}});
+    const pick=(d,ok,win)=>{const p=new Date(d.paidDate).getTime();return inc.filter(t=>!map.has(t.id)&&ok(t)&&Math.abs(dt(t)-p)<=win).sort((a,b)=>Math.abs(dt(a)-p)-Math.abs(dt(b)-p))[0];};
+    docs.filter(d=>!used.has(d.id)).forEach(d=>{const tot=Number(d.total),c=pick(d,t=>Math.abs(t.amount-tot)<0.01,14*D);if(c){map.set(c.id,{d,diff:0});used.add(d.id);}});
+    docs.filter(d=>!used.has(d.id)).forEach(d=>{const tot=Number(d.total),c=pick(d,t=>t.amount>=tot*.8&&t.amount<tot-0.005,3*D);if(c){map.set(c.id,{d,diff:tot-c.amount});used.add(d.id);}});
+    imc={tx:T(),docs:raw,map};return map;
+  }
+  /* Erstattung: Geld zurück von einem Händler/Anbieter einer Ausgaben-Kategorie → wird mit den Ausgaben verrechnet */
+  const EXPCATS=new Set(CATS.map(c=>c[0]));
+  const refund=t=>t.amount>0&&real(t)&&!invMatch().has(t.id)&&EXPCATS.has(cat(t));
+  const outs=(y,m)=>T().filter(t=>inPer(t,y,m)&&((t.amount<0&&real(t))||refund(t)));
+  const ins=(y,m)=>T().filter(t=>t.amount>0&&real(t)&&inPer(t,y,m)&&!refund(t));
   const sum=a=>a.reduce((s,t)=>s+Math.abs(t.amount),0);
+  const sumO=a=>a.reduce((s,t)=>s-t.amount,0); // Ausgaben netto: Erstattungen ziehen ab
+  function flows(y,m){return {ein:sum(ins(y,m)),aus:sumO(outs(y,m))};}
   /* Monate des Jahres, für die Bankdaten vorliegen (bis heute) */
   function months(y){
     const first=T().reduce((m,t)=>Math.min(m,dt(t).getTime()),Infinity);
@@ -4744,7 +4787,7 @@ const AN=(()=>{
     }
     return res;
   }
-  function byCat(list){const o={};list.forEach(t=>{const c=cat(t);o[c]=(o[c]||0)+Math.abs(t.amount);});return Object.entries(o).sort((a,b)=>b[1]-a[1]);}
+  function byCat(list){const o={};list.forEach(t=>{const c=cat(t);o[c]=(o[c]||0)-t.amount;});return Object.entries(o).sort((a,b)=>b[1]-a[1]);}
   const paidDocs=(y,m)=>DB('docs').filter(d=>d.type!=='estimate'&&d.status==='paid'&&d.paidDate&&(()=>{const x=new Date(d.paidDate);return x.getFullYear()===y&&(m==null||x.getMonth()===m);})());
 
   /* ---------- Fixkosten erkennen ---------- */
@@ -4812,18 +4855,20 @@ const AN=(()=>{
     if(!T().length){body.innerHTML='<div class="fcard"><div class="empty">Bankdaten werden geladen …</div></div>';return;}
     body.innerHTML=tab==='cashflow'?cashflow():tab==='ausgaben'?ausgaben():fixkosten();
     body.querySelectorAll('[data-go]').forEach(e=>e.onclick=ev=>{ev.preventDefault();const g=e.dataset.go.split(':');tab=g[0];selCat=g[1]||null;render();});
-    body.querySelectorAll('[data-month]').forEach(e=>e.onclick=()=>{P.m=+e.dataset.month;selCat=null;paint();});
     body.querySelectorAll('[data-cat]').forEach(e=>e.onclick=()=>{selCat=selCat===e.dataset.cat?null:e.dataset.cat;paint();});
     body.querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{const r=rules();r.cat[s.dataset.k]=s.value;SET('rules',r);if(typeof toast==='function')toast('Gemerkt: '+s.dataset.n+' → '+s.value,'success');paint();});
-    body.querySelectorAll('[data-dep]').forEach(e=>e.onclick=()=>{if(BF.linkDepot(e.dataset.dep)){if(typeof toast==='function')toast('Dem Depot zugeordnet','success');paint();}else if(typeof toast==='function')toast('Kein Depot angelegt – unter Konten hinzufügen','error');});
+    body.querySelectorAll('[data-mark]').forEach(e=>e.onclick=()=>setMark(e.dataset.mark,e.dataset.st));
+    body.querySelectorAll('[data-src]').forEach(e=>e.onclick=()=>{selSrc=selSrc===e.dataset.src?null:e.dataset.src;paint();});
+    body.querySelectorAll('[data-goin]').forEach(e=>e.onclick=()=>{tab='cashflow';focusIn=true;render();});
+    if(focusIn&&tab==='cashflow'){focusIn=false;const el=$('an-income');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('an-flash');setTimeout(()=>el.classList.remove('an-flash'),1400);}}
+    body.querySelectorAll('[data-rdone]').forEach(e=>e.onclick=()=>{revDone=!revDone;paint();});
     body.querySelectorAll('[data-rall]').forEach(e=>e.onclick=()=>{revAll=!revAll;paint();});
     if(tab==='cashflow')bindBars();
-    body.querySelectorAll('[data-ok]').forEach(e=>e.onclick=()=>{const r=rules();r.ok=r.ok||{};r.ok[e.dataset.ok]=true;SET('rules',r);paint();});
     body.querySelectorAll('[data-nofix]').forEach(e=>e.onclick=()=>{const r=rules();r.fixNo[e.dataset.nofix]=true;SET('rules',r);if(typeof toast==='function')toast('Nicht mehr als Fixkosten geführt','success');paint();});
   }
 
   /* ---------- Bausteine ---------- */
-  function tile(l,v,sub,cls){return `<div class="finset an-tile"><small>${l}</small><b class="num ${cls||''}">${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;}
+  function tile(l,v,sub,cls,attr){return `<div class="finset an-tile${attr?' lk':''}" ${attr||''}><small>${l}</small><b class="num ${cls||''}">${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;}
   /* Ø Einnahmen pro Monat: abgeschlossene Monate mit Bankdaten (laufender Monat nur, wenn es sonst keinen gibt) */
   function avgIn(y){
     const ms=months(y),full=ms.filter(m=>!(y===now.getFullYear()&&m===now.getMonth())),base=full.length?full:ms;
@@ -4832,7 +4877,7 @@ const AN=(()=>{
   let BM=null;
   function bars(y,hl){
     const ms=months(y),W=720,H=190,pad=22,gw=(W-pad)/12;
-    const data=Array.from({length:12},(_,m)=>({m,i:ms.includes(m)?sum(ins(y,m)):0,o:ms.includes(m)?sum(outs(y,m)):0}));
+    const data=Array.from({length:12},(_,m)=>({m,i:ms.includes(m)?sum(ins(y,m)):0,o:ms.includes(m)?Math.max(0,sumO(outs(y,m))):0}));
     const A=avgIn(y);
     const mx=Math.max(1,A.v,...data.map(d=>Math.max(d.i,d.o)));
     const bw=Math.min(16,gw/3.2),h=v=>v/mx*(H-34);
@@ -4840,7 +4885,7 @@ const AN=(()=>{
     let s=`<svg class="an-bars" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Einnahmen und Ausgaben pro Monat">`;
     data.forEach(d=>{
       const x=pad/2+d.m*gw+gw/2,op=hl==null||hl===d.m?1:.35;
-      s+=`<g data-month="${d.m}" style="cursor:pointer;opacity:${op}"><rect x="${x-gw/2}" y="0" width="${gw}" height="${H}" fill="transparent"/>`+
+      s+=`<g data-bm="${d.m}" style="cursor:pointer;opacity:${op}"><rect x="${x-gw/2}" y="0" width="${gw}" height="${H}" fill="transparent"/>`+
         `<rect class="b" data-b="${d.m}i" x="${x-bw-1}" y="${H-20-h(d.i)}" width="${bw}" height="${h(d.i)}" rx="3" fill="var(--green)"/>`+
         `<rect class="b" data-b="${d.m}o" x="${x+1}" y="${H-20-h(d.o)}" width="${bw}" height="${h(d.o)}" rx="3" fill="var(--orange)"/>`+
         `<text x="${x}" y="${H-4}" text-anchor="middle" font-size="11" fill="var(--muted)">${MON[d.m]}</text></g>`;
@@ -4871,6 +4916,15 @@ const AN=(()=>{
     };
     const end=()=>{plot.classList.remove('hov');tip.classList.remove('on');svg.querySelectorAll('rect.b.on').forEach(e=>e.classList.remove('on'));};
     bindScrub(plot,move,end);
+    plot.addEventListener('click',e=>{
+      const r=svg.getBoundingClientRect();if(!r.width)return;
+      const vx=(e.clientX-r.left)/r.width*D.W;let best=null;
+      D.bars.forEach(b=>{const d=Math.abs(b.cx-vx);if(!best||d<best.d)best={...b,d};});
+      if(!best)return;
+      P={y:D.y,m:best.m};selCat=null;selSrc=null;
+      if(best.t==='o')tab='ausgaben';else{tab='cashflow';focusIn=true;}
+      render();
+    });
   }
   function catRows(list,total,max,opts){
     return list.map(([c,v])=>`<div class="an-cat${opts&&opts.sel===c?' sel':''}" ${opts&&opts.click?`data-cat="${esc(c)}"`:''}><div class="row"><span>${esc(c)}${opts&&opts.note?opts.note(c,v):''}</span><b class="num">${eur(v)}</b></div><div class="an-track"><i style="width:${Math.max(2,v/max*100)}%"></i></div></div>`).join('');
@@ -4878,27 +4932,68 @@ const AN=(()=>{
 
   /* ---------- Cashflow ---------- */
   function cashflow(){
-    const y=P.y,m=P.m,I=ins(y,m),O=outs(y,m),ein=sum(I),aus=sum(O),net=ein-aus;
+    const y=P.y,m=P.m,I=ins(y,m),O=outs(y,m),ein=sum(I),aus=sumO(O),net=ein-aus;
+    const IM=invMatch(),invIn=I.filter(t=>IM.has(t.id)).reduce((s,t)=>s+t.amount,0);
     const docs=paidDocs(y,m).length,rate=ein>0?Math.round(net/ein*100):null;
     const cats=byCat(O),F=fixed(),fsum=F.reduce((s,f)=>s+f.amt,0);
-    const ms=months(now.getFullYear()),avgOut=ms.length?sum(outs(now.getFullYear()))/ms.length:0;
-    return `<div class="an-tiles">${tile('Einnahmen',eur(ein),docs+' bezahlte Rechnung'+(docs===1?'':'en'),'pos')}${tile('Ausgaben',eur(aus),'ohne Umbuchungen')}${tile('Bilanz',(net<0?'− ':'+ ')+eur(Math.abs(net)),'Einnahmen minus Ausgaben',net<0?'neg':'pos')}${tile('Sparquote',rate==null?'–':rate<-100?'< −100 %':rate+' %',rate==null?'keine Einnahmen':rate>=0?'vom Einkommen behalten':'mehr ausgegeben als eingenommen')}</div>
-    <div class="an-grid"><section class="fcard an-wide"><div class="row"><h2>Monat für Monat</h2><div class="an-legend"><span><i style="background:var(--green)"></i>Einnahmen</span><span><i style="background:var(--orange)"></i>Ausgaben</span><span><i class="an-dash"></i>Ø Einnahmen</span></div></div>${(()=>{const A=avgIn(y);return A.v>0?`<div class="an-avg"><small>Ø Einnahmen pro Monat</small><b class="num pos">${eur(A.v)}</b><span class="muted">${A.n} ${A.full?'abgeschlossene ':''}Monat${A.n===1?'':'e'} ${y}</span></div>`:'';})()}${bars(y,m)}<div class="muted an-hint">Darüberfahren oder gedrückt halten zeigt die Werte · Monat antippen für Details</div></section>
+    const ms=months(now.getFullYear()),avgOut=ms.length?sumO(outs(now.getFullYear()))/ms.length:0;
+    return `<div class="an-tiles">${tile('Einnahmen',eur(ein),invIn?'davon '+eur(invIn)+' aus Rechnungen':'keine Rechnungszahlungen','pos','data-goin="1"')}${tile('Ausgaben',eur(aus),'ohne Umbuchungen, abzüglich Erstattungen','','data-go="ausgaben"')}${tile('Bilanz',(net<0?'− ':'+ ')+eur(Math.abs(net)),'Einnahmen minus Ausgaben',net<0?'neg':'pos')}${tile('Sparquote',rate==null?'–':rate<-100?'< −100 %':rate+' %',rate==null?'keine Einnahmen':rate>=0?'vom Einkommen behalten':'mehr ausgegeben als eingenommen')}</div>
+    <div class="an-grid"><section class="fcard an-wide"><div class="row"><h2>Monat für Monat</h2><div class="an-legend"><span><i style="background:var(--green)"></i>Einnahmen</span><span><i style="background:var(--orange)"></i>Ausgaben</span><span><i class="an-dash"></i>Ø Einnahmen</span></div></div>${(()=>{const A=avgIn(y);return A.v>0?`<div class="an-avg"><small>Ø Einnahmen pro Monat</small><b class="num pos">${eur(A.v)}</b><span class="muted">${A.n} ${A.full?'abgeschlossene ':''}Monat${A.n===1?'':'e'} ${y}</span></div>`:'';})()}${bars(y,m)}<div class="muted an-hint">Darüberfahren oder gedrückt halten zeigt die Werte · Balken antippen öffnet Einnahmen bzw. Ausgaben des Monats</div></section>
+    ${income(y,m,I,ein)}
     <section class="fcard"><div class="row"><h2>Wofür das Geld rausgeht</h2><a href="#" class="lnk" data-go="ausgaben">Alle Kategorien</a></div><div class="an-cats">${cats.length?catRows(cats.slice(0,6),aus,cats[0][1]):'<div class="empty">Keine Ausgaben in diesem Zeitraum</div>'}</div></section>
     <section class="fcard an-fixcard" data-go="fixkosten" style="cursor:pointer"><div class="row"><h2>Fixkosten</h2><span class="lnk">Verträge</span></div><div class="an-big num">${eur(fsum,2)}<small> pro Monat</small></div><div class="muted" style="font-size:13px">${F.length} Vertr${F.length===1?'ag':'äge'} · ${eur(fsum*12)} im Jahr${avgOut?` · ${Math.round(fsum/avgOut*100)} % deiner Ausgaben`:''}</div>${F.filter(f=>f.chg>0).slice(0,2).map(f=>`<div class="an-note">${esc(f.name)} ist um ${eur(f.chg,2)} teurer geworden.</div>`).join('')}</section></div>
     ${review(y,m)}
-    <div class="muted an-foot">Nur EUR-Buchungen. Umbuchungen zwischen deinen Konten, Depot-Ein- und Auszahlungen und Buchungen ohne Empfänger (bis du sie als echt markierst) zählen nicht. Die Amex-Abrechnung zählt als eine Ausgabe, bis Amex verbunden ist.</div>`;
+    <div class="muted an-foot">Nur EUR-Buchungen. Umbuchungen zwischen deinen Konten, Investments (Depot, Krypto) und Buchungen ohne Empfänger (bis du sie als echt markierst) zählen nicht. Die Amex-Abrechnung zählt als eine Ausgabe, bis Amex verbunden ist.</div>`;
   }
 
-  let revAll=false;
+  let revAll=false,revDone=false;
+  function setMark(id,st){
+    const r=rules();r.ok=r.ok||{};
+    if(st==='real')r.ok[id]=true;else delete r.ok[id];
+    SET('rules',r);BF.unlinkDepot(id);
+    if(st==='depot'&&!BF.linkDepot(id)){if(typeof toast==='function')toast('Kein Depot angelegt – unter Konten hinzufügen','error');paint();return;}
+    if(typeof toast==='function')toast(st==='depot'?'Dem Depot zugeordnet':st==='real'?'Zählt jetzt mit':'Zurückgesetzt – wieder offen','success');
+    paint();
+  }
+  function income(y,m,I,ein){
+    const IM=invMatch(),D=864e5;
+    const kind=t=>IM.has(t.id)?'inv':cat(t)==='Überweisungen an Personen'?'pers':'other';
+    const groups=[['inv','Für Rechnungen'],['pers','Von Personen'],['other','Sonstige Eingänge']];
+    const fd=t=>dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'});
+    let h='';
+    groups.forEach(([k,title])=>{
+      const L=I.filter(t=>kind(t)===k);if(!L.length)return;
+      const by={};L.forEach(t=>{const n=name(t);(by[n]=by[n]||[]).push(t);});
+      const rows=Object.entries(by).map(([n,ts])=>[n,ts,ts.reduce((s,t)=>s+t.amount,0)]).sort((a,b)=>b[2]-a[2]);
+      const gs=L.reduce((s,t)=>s+t.amount,0);
+      h+=`<div class="an-src-g"><div class="row lbl"><span>${title}</span><span class="num">${eur(gs)}</span></div>`+rows.map(([n,ts,v])=>{
+        const open=selSrc===k+':'+n;
+        return `<div class="an-cat${open?' sel':''}" data-src="${esc(k+':'+n)}"><div class="row"><span>${esc(n)} <em class="muted">${ts.length} Zahlung${ts.length===1?'':'en'}</em></span><b class="num">${eur(v)}</b></div><div class="an-track in"><i style="width:${Math.max(2,v/(ein||1)*100)}%"></i></div></div>`+
+          (open?`<div class="an-srcl">${ts.sort((a,b)=>dt(b)-dt(a)).map(t=>{const x=IM.get(t.id);return `<div class="line"><div><div style="font-weight:600" class="num">${eur(t.amount,2)}</div><div class="muted" style="font-size:12px">${fd(t)} · ${t.source==='wise'?'Wise':'N26'}${x?` · Rechnung ${esc(x.d.number)}${x.diff>0.005?` · <span class="neg">${eur(x.diff,2)} weniger als berechnet</span>`:''}`:''}</div></div></div>`;}).join('')}</div>`:'');
+      }).join('')+'</div>';
+    });
+    // Abgleich mit dem Rechnungsportal (Rechnungen mit Bezahlt-Datum im Zeitraum)
+    const pd=paidDocs(y,m),pdSum=pd.reduce((s,d)=>s+Number(d.total||0),0);
+    const hit=new Map();IM.forEach((v,id)=>hit.set(v.d.id,{...v,t:T().find(t=>t.id===id)}));
+    const diffs=pd.filter(d=>{const x=hit.get(d.id);return !x||x.diff>0.005;});
+    const recv=pd.reduce((s,d)=>{const x=hit.get(d.id);return s+(x&&x.t?x.t.amount:0);},0);
+    const abg=pd.length?`<div class="an-recon"><div class="row"><span>Laut Rechnungsportal bezahlt <em class="muted">${pd.length} Rechnung${pd.length===1?'':'en'}</em></span><b class="num">${eur(pdSum,2)}</b></div><div class="row"><span>Davon auf dem Konto eingegangen</span><b class="num">${eur(recv,2)}</b></div>${diffs.map(d=>{const x=hit.get(d.id);return `<div class="an-note">${x?`Rechnung ${esc(d.number)} · ${esc(d.clientName)}: ${eur(x.t.amount,2)} statt ${eur(Number(d.total),2)} eingegangen (${eur(x.diff,2)} weniger)`:`Rechnung ${esc(d.number)} · ${esc(d.clientName)} (${eur(Number(d.total),2)}): kein passender Zahlungseingang gefunden`}</div>`;}).join('')}</div>`:'';
+    const rf=T().filter(t=>refund(t)&&inPer(t,y,m)),rfs=rf.reduce((s,t)=>s+t.amount,0);
+    return `<section class="fcard" id="an-income"><div class="row"><h2>Woher das Geld kommt</h2><span class="num pos" style="font-weight:700">${eur(ein)}</span></div>
+      <div class="an-cats">${h||'<div class="empty">Keine Einnahmen in diesem Zeitraum</div>'}</div>${abg}
+      ${rfs?`<div class="muted" style="font-size:12px;margin-top:12px">Erstattungen von Händlern und Versicherungen (${eur(rfs)}) zählen nicht als Einnahme, sie werden mit den Ausgaben verrechnet.</div>`:''}</section>`;
+  }
   function review(y,m){
+    const okm=R().ok||{};
     const all=T().filter(t=>BF._t.pending(t));
     const list=all.filter(t=>inPer(t,y,m)).sort((a,b)=>dt(b)-dt(a));
-    if(!list.length)return '';
+    // bereits zugeordnet: im Depot oder als echt markiert (nur Buchungen ohne Empfänger bzw. Depot-Buchungen)
+    const done=T().filter(t=>inPer(t,y,m)&&(BF._t.isDepotTx(t)||(okm[t.id]&&t.source==='n26'&&!(t.counterparty||'').trim()))).sort((a,b)=>dt(b)-dt(a));
+    if(!list.length&&!done.length)return '';
     const inn=list.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0),out=list.filter(t=>t.amount<0).reduce((s,t)=>s-t.amount,0);
     const docs=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0);
     const fd=t=>dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
-    const acc=t=>{const x=(t.account||'').match(/·(\d{4})\s*$/);return x?'N26 ·'+x[1]:'N26';};
+    const acc=t=>{const x=(t.account||'').match(/·(\d{4})\s*$/);return x?'N26 ·'+x[1]:t.source==='wise'?'Wise':'N26';};
     const art=t=>(t.sub==='BOOK'?'N26-interne Buchung':t.sub==='ESCT'?'SEPA-Überweisung':'Überweisung')+(t.amount<0?' raus':' rein');
     const hints=t=>{
       const a=Math.abs(t.amount),h=[];
@@ -4909,18 +5004,24 @@ const AN=(()=>{
       if(t.amount>0){const d=docs.find(d=>Math.abs(Number(d.total)-a)<0.01&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&Math.abs(new Date(d.paidDate)-dt(t))<=14*864e5)));if(d)h.push(`Betrag passt zu Rechnung ${esc(d.number)} · ${esc(d.clientName)}`);}
       return h;
     };
+    const realL=t=>t.amount>0?'Echte Einnahme':'Echte Ausgabe';
+    const head=t=>`<div class="num ${t.amount>0?'pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}</div><div class="muted" style="font-size:12px">${dt(t).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})} · ${esc(acc(t))}${(t.counterparty||'').trim()?' · '+esc(t.counterparty):' · '+art(t)}</div>`;
+    const btn=(t,st,l,cls)=>`<button type="button" class="lnk${cls?' '+cls:''}" data-mark="${esc(t.id)}" data-st="${st}">${l}</button>`;
+    const row=t=>{const h=hints(t);return `<div class="line an-rv"><div>${head(t)}${h.length?`<div class="an-rhint">${h.join(' · ')}</div>`:''}</div><div class="an-rbtn">${btn(t,'depot','Ist Depot')}${btn(t,'real',realL(t),'an-keep')}</div></div>`;};
+    const drow=t=>{const dep=BF._t.isDepotTx(t);return `<div class="line an-rv"><div>${head(t)}<div class="an-rhint"><span class="an-st ${dep?'dep':'real'}">${dep?'Depot · zählt nicht':realL(t)+' · zählt mit'}</span></div></div><div class="an-rbtn">${dep?btn(t,'real',realL(t),'an-keep'):btn(t,'depot','Doch Depot')}${btn(t,'open','Zurücksetzen','an-keep')}</div></div>`;};
     const shown=revAll?list:list.slice(0,12);
-    return `<section class="fcard an-review"><div class="row"><h2>Prüfen: Buchungen ohne Empfänger</h2><span class="muted" style="font-size:13px">${list.length} · ${eur(inn)} rein · ${eur(out)} raus</span></div>
-      <div class="muted" style="font-size:13px;margin-top:4px;line-height:1.5">N26 gibt bei diesen Buchungen über die Bankschnittstelle weder Empfänger noch Zweck weiter. Das Muster passt zu Käufen und Verkäufen im N26-Depot. Deshalb zählen sie vorerst <b>nicht</b> als Einnahme oder Ausgabe. War eine davon echt, markiere sie. Den Empfänger findest du in der N26-App, wenn du den Betrag in die Suche eingibst.</div>
-      ${shown.map(t=>{const h=hints(t);return `<div class="line an-rv"><div><div class="num ${t.amount>0?'pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}</div><div class="muted" style="font-size:12px">${dt(t).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})} · ${esc(acc(t))} · ${art(t)}</div>${h.length?`<div class="an-rhint">${h.join(' · ')}</div>`:''}</div><div class="an-rbtn"><button type="button" class="lnk" data-dep="${esc(t.id)}">Ist Depot</button><button type="button" class="lnk an-keep" data-ok="${esc(t.id)}">${t.amount>0?'Echte Einnahme':'Echte Ausgabe'}</button></div></div>`;}).join('')}
-      ${list.length>12?`<button type="button" class="lnk an-hint" data-rall="1">${revAll?'Weniger anzeigen':'Alle '+list.length+' anzeigen'}</button>`:''}</section>`;
+    return `<section class="fcard an-review"><div class="row"><h2>Prüfen: Buchungen ohne Empfänger</h2><span class="muted" style="font-size:13px">${list.length?`${list.length} offen · ${eur(inn)} rein · ${eur(out)} raus`:'alles zugeordnet'}</span></div>
+      ${list.length?`<div class="muted" style="font-size:13px;margin-top:4px;line-height:1.5">N26 gibt bei diesen Buchungen über die Bankschnittstelle weder Empfänger noch Zweck weiter. Das Muster passt zu Käufen und Verkäufen im N26-Depot. Deshalb zählen sie vorerst <b>nicht</b> als Einnahme oder Ausgabe. War eine davon echt, markiere sie. Den Empfänger findest du in der N26-App, wenn du den Betrag in die Suche eingibst.</div>
+      ${shown.map(row).join('')}
+      ${list.length>12?`<button type="button" class="lnk an-hint" data-rall="1">${revAll?'Weniger anzeigen':'Alle '+list.length+' anzeigen'}</button>`:''}`:''}
+      ${done.length?`<div class="an-done"><button type="button" class="lnk an-hint" data-rdone="1">${revDone?'Zugeordnete ausblenden':'Bereits zugeordnet ('+done.length+') · ändern'}</button>${revDone?done.map(drow).join(''):''}</div>`:''}</section>`;
   }
 
   /* ---------- Ausgaben ---------- */
   function ausgaben(){
-    const y=P.y,m=P.m,O=outs(y,m),aus=sum(O),cats=byCat(O);
-    const ms=months(y),avg=ms.length?sum(outs(y))/ms.length:0;
-    const avgCat=c=>ms.length?sum(outs(y).filter(t=>cat(t)===c))/ms.length:0;
+    const y=P.y,m=P.m,O=outs(y,m),aus=sumO(O),cats=byCat(O);
+    const ms=months(y),avg=ms.length?sumO(outs(y))/ms.length:0;
+    const avgCat=c=>ms.length?sumO(outs(y).filter(t=>cat(t)===c))/ms.length:0;
     let head;
     if(m!=null){const d=aus-avg;head=`<div class="an-big num">${eur(aus)}</div><div class="muted" style="font-size:13px">Ø ${y}: ${eur(avg)} pro Monat · <span class="${d>0?'neg':'pos'}">${eur(Math.abs(d))} ${d>0?'mehr':'weniger'} als üblich</span></div>`;}
     else head=`<div class="an-big num">${eur(aus)}</div><div class="muted" style="font-size:13px">Ø ${eur(avg)} pro Monat · ${ms.length} Monat${ms.length===1?'':'e'} mit Bankdaten</div>`;
@@ -4929,13 +5030,13 @@ const AN=(()=>{
     if(selCat){
       const list=O.filter(t=>cat(t)===selCat).sort((a,b)=>Math.abs(b.amount)-Math.abs(a.amount));
       const ref=m!=null?m:(y===now.getFullYear()?now.getMonth():11);
-      const six=Array.from({length:6},(_,i)=>{let mm=ref-5+i,yy=y;if(mm<0){mm+=12;yy--;}return {l:MON[mm],v:sum(outs(yy,mm).filter(t=>cat(t)===selCat)),cur:m!=null&&mm===m&&yy===y};});
+      const six=Array.from({length:6},(_,i)=>{let mm=ref-5+i,yy=y;if(mm<0){mm+=12;yy--;}return {l:MON[mm],v:Math.max(0,sumO(outs(yy,mm).filter(t=>cat(t)===selCat))),cur:m!=null&&mm===m&&yy===y};});
       const mx=Math.max(1,...six.map(s=>s.v));
       const opts=c=>ALLCATS.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
       detail=`<section class="fcard"><div class="row"><h2>${esc(selCat)}</h2><button type="button" class="lnk" data-cat="${esc(selCat)}">Schließen</button></div>
-        <div class="an-tiles two">${tile(m!=null?MONL[m]:String(y),eur(sum(list)))}${tile('Ø pro Monat '+y,eur(avgCat(selCat)))}</div>
+        <div class="an-tiles two">${tile(m!=null?MONL[m]:String(y),eur(sumO(list)))}${tile('Ø pro Monat '+y,eur(avgCat(selCat)))}</div>
         <div class="an-mini">${six.map(s=>`<div><i style="height:${Math.max(3,s.v/mx*60)}px" class="${s.cur?'cur':''}"></i><span>${s.l}</span></div>`).join('')}</div>
-        <div>${list.slice(0,40).map(t=>`<div class="line an-tx"><div><div style="font-weight:600">${esc(name(t))}</div><div class="muted" style="font-size:12px">${t.source==='wise'?'Wise':'N26'} · ${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</div></div><div class="an-txr"><span class="num" style="font-weight:600">− ${eur(Math.abs(t.amount),2)}</span><select data-k="${esc(key(t))}" data-n="${esc(name(t))}" aria-label="Kategorie">${opts(cat(t))}</select></div></div>`).join('')||'<div class="empty">Keine Buchungen</div>'}</div>
+        <div>${list.slice(0,40).map(t=>`<div class="line an-tx"><div><div style="font-weight:600">${esc(name(t))}</div><div class="muted" style="font-size:12px">${t.source==='wise'?'Wise':'N26'} · ${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</div></div><div class="an-txr"><span class="num${t.amount>0?' pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}${t.amount>0?' <small class="muted" style="font-weight:500">Erstattung</small>':''}</span><select data-k="${esc(key(t))}" data-n="${esc(name(t))}" aria-label="Kategorie">${opts(cat(t))}</select></div></div>`).join('')||'<div class="empty">Keine Buchungen</div>'}</div>
         <div class="muted an-hint">Falsch einsortiert? Kategorie ändern, die App merkt sich den Händler.</div></section>`;
     }
     return `<div class="an-grid"><section class="fcard ${selCat?'':'an-wide'}"><div class="lbl">Ausgaben ${m!=null?'im '+MONL[m]:y}</div>${head}
@@ -4946,7 +5047,7 @@ const AN=(()=>{
   /* ---------- Fixkosten ---------- */
   function fixkosten(){
     const F=fixed(),fsum=F.reduce((s,f)=>s+f.amt,0);
-    const ms=months(now.getFullYear()),avgOut=ms.length?sum(outs(now.getFullYear()))/ms.length:0;
+    const ms=months(now.getFullYear()),avgOut=ms.length?sumO(outs(now.getFullYear()))/ms.length:0;
     const groups={};F.forEach(f=>(groups[f.cat]=groups[f.cat]||[]).push(f));
     const due=F.filter(f=>!f.paidNow&&f.day>now.getDate()).sort((a,b)=>a.day-b.day);
     const rows=Object.entries(groups).sort((a,b)=>b[1].reduce((s,f)=>s+f.amt,0)-a[1].reduce((s,f)=>s+f.amt,0)).map(([c,l])=>
@@ -4958,7 +5059,7 @@ const AN=(()=>{
       <section class="fcard"><div class="row"><h2>Noch fällig im ${MONL[now.getMonth()]}</h2><b class="num">${eur(due.reduce((s,f)=>s+f.amt,0),2)}</b></div>${due.map(f=>`<div class="line"><span>${String(f.day).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}. ${esc(f.name)}</span><span class="num">${eur(f.amt,2)}</span></div>`).join('')||'<div class="empty">Alles für diesen Monat ist schon abgebucht.</div>'}</section></div></div>`;
   }
 
-  return {render,open,_t:{cat,key,fixed,months,step,setGran,P:()=>P}};
+  return {render,open,flows,_t:{cat,key,fixed,months,step,setGran,P:()=>P,invMatch,refund}};
 })();
 
 </script>
