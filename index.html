@@ -1009,16 +1009,16 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
     </div>
     <section class="fcard nw-card">
       <div class="nw-left">
-        <div class="lbl">Nettovermögen</div>
+        <div class="lbl">Gesamtvermögen</div>
         <div class="nw-val num" id="nw-val">–</div>
         <div class="nw-delta" id="nw-delta"></div>
-        <div class="nw-split"><div>Vermögen<b class="num" id="nw-assets">–</b></div><div>Schulden<b class="num" id="nw-debts">–</b></div></div>
+        <div class="nw-split" id="nw-split"></div>
       </div>
       <div class="nw-right">
         <div class="nw-range" id="nw-range">
           <button type="button" data-r="30">1M</button><button type="button" data-r="182" class="active">6M</button><button type="button" data-r="365">1J</button>
         </div>
-        <div class="nw-plot" id="nw-plot"><svg class="nw-chart" id="nw-chart" viewBox="0 0 560 140" preserveAspectRatio="none" role="img" aria-label="Verlauf des Nettovermögens"></svg><div class="nw-scrub" id="nw-scrub" aria-hidden="true"><i class="nw-sl"></i><i class="nw-sd"></i><div class="nw-tip"><b class="num"></b><span></span></div></div></div>
+        <div class="nw-plot" id="nw-plot"><svg class="nw-chart" id="nw-chart" viewBox="0 0 560 140" preserveAspectRatio="none" role="img" aria-label="Verlauf des Gesamtvermögens"></svg><div class="nw-scrub" id="nw-scrub" aria-hidden="true"><i class="nw-sl"></i><i class="nw-sd"></i><div class="nw-tip"><b class="num"></b><span></span></div></div></div>
       </div>
     </section>
     <div class="home-grid">
@@ -1026,7 +1026,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
       <div class="home-side">
         <section class="fcard"><div class="row"><h2 id="mon-title">Dieser Monat</h2><div class="nw-range" id="mon-range"><button data-p="m" class="active">Monat</button><button data-p="y">Jahr</button></div></div>
           <div class="muted" style="font-size:12px;margin-top:4px">ohne Umbuchungen · <a href="#" id="mon-more" style="color:var(--orange);font-weight:600;text-decoration:none">Details in Analytics →</a></div>
-          <div class="mtiles"><div class="finset"><small>Einnahmen</small><b class="num pos" id="mon-in">–</b></div><div class="finset"><small>Ausgaben</small><b class="num" id="mon-out">–</b></div><div class="finset"><small>Bilanz</small><b class="num" id="mon-net">–</b></div></div>
+          <div class="mtiles"><div class="finset lk" role="button" tabindex="0" data-mon="in"><small>Einnahmen</small><b class="num pos" id="mon-in">–</b></div><div class="finset lk" role="button" tabindex="0" data-mon="out"><small>Ausgaben</small><b class="num" id="mon-out">–</b></div><div class="finset lk" role="button" tabindex="0" data-mon="net"><small>Bilanz</small><b class="num" id="mon-net">–</b></div></div>
         </section>
         <section class="fcard"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Zum Rechnungsportal</button></div><div class="oi-sum" id="home-open-sum"></div><div id="home-open"></div></section>
       </div>
@@ -4101,8 +4101,12 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .nw-left{width:330px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
 .nw-val{font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .nw-delta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
-.nw-split{display:flex;gap:24px;margin-top:16px;font-size:13px;color:var(--muted)}
-.nw-split b{display:block;font-size:17px;font-weight:600;color:var(--text)}
+.nw-split{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:12px 16px;margin-top:16px;font-size:12px;color:var(--muted)}
+.nw-split button{all:unset;cursor:pointer;border-radius:8px;min-width:0;white-space:nowrap}
+.nw-split button:hover b,.nw-split button:focus-visible b{color:var(--orange)}
+.nw-split button:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.nw-split b{display:block;font-size:16px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nw-split b.neg{color:var(--red,#e5484d)}
 .nw-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 .nw-range{display:flex;justify-content:flex-end;gap:6px}
 .nw-range button{border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:5px 10px;border-radius:10px;cursor:pointer}
@@ -4126,6 +4130,11 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .grp{margin-top:12px}
 .oi-sum{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:6px 0 4px}
 .oi-sum:empty{display:none}
+.fin .line.lk,.mtiles .lk,.oi-sum .lk{cursor:pointer}
+.fin .line.lk{margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:10px}
+.fin .line.lk:hover,.fin .line.lk:focus-visible{background:var(--seg)}
+.mtiles .lk{transition:box-shadow .15s}.mtiles .lk:hover{box-shadow:var(--sh-out-sm)}
+.fin [role=button]:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 .oi-sum b{font-size:26px;font-weight:700;letter-spacing:-.01em;color:var(--orange)}
 .oi-sum span{font-size:13px}
 .oi-age{display:block;font-size:12px;color:var(--muted);margin-top:2px}
@@ -4249,7 +4258,7 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-recon{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:6px}
 .an-recon em{font-style:normal;font-size:12px;margin-left:4px}
 #an-income{scroll-margin-top:20px;transition:box-shadow .3s}
-#an-income.an-flash{box-shadow:var(--sh-out),0 0 0 2px var(--green)}
+#an-bars.an-flash,#an-income.an-flash{box-shadow:var(--sh-out),0 0 0 2px var(--green)}
 .an-done{margin-top:6px;border-top:1px solid var(--line);padding-top:4px}
 .an-st{font-weight:600}.an-st.dep{color:var(--muted)}.an-st.real{color:var(--green)}
 .an-rv .an-rbtn{flex-shrink:0}
@@ -4261,7 +4270,12 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-cats{display:flex;flex-direction:column;gap:12px;margin-top:12px}
 .an-cat{font-size:14px;padding:4px 6px;margin:0 -6px;border-radius:10px}
 .an-cat[data-cat]{cursor:pointer}
-.an-cat[data-cat]:hover,.an-cat.sel{background:var(--seg)}
+.an-cat[data-cat]:hover,.an-cat[data-go]:hover,.an-cat[data-gocat]:hover,.an-cat.sel{background:var(--seg)}
+.an-cat[data-go],.an-cat[data-cat]{cursor:pointer}
+#view-analytics .line[data-go],#view-analytics .line[data-gocat]{cursor:pointer;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:10px}
+#view-analytics .line[data-go]:hover,#view-analytics .line[data-gocat]:hover{background:var(--seg)}
+#view-analytics [role=button]:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.an-mini>div[data-per]{cursor:pointer}.an-mini>div[data-per]:hover i{background:var(--orange);opacity:.6}.an-mini>div[data-per]:hover i.cur{opacity:1}
 .an-cat em{font-style:normal;font-size:12px;font-weight:600;margin-left:6px}
 .an-track{height:6px;border-radius:4px;background:var(--seg);margin-top:6px;overflow:hidden}
 .an-track i{display:block;height:100%;border-radius:4px;background:var(--orange)}
@@ -4516,29 +4530,15 @@ const BF=(()=>{
     const things=A.filter(a=>a.kind==='sachwert').reduce((s,a)=>s+(Number(a.value)||0),0);
     const debts=A.filter(a=>a.kind==='schuld').reduce((s,a)=>s+(Number(a.value)||0),0);
     const recv=openInvoices().reduce((s,d)=>s+Number(d.total||0),0);
-    const gross=banks+depot+things+recv;
+    const gross=banks+depot+things; // offene Rechnungen zählen erst, wenn das Geld da ist
     return {banks,depot,things,debts,recv,gross,net:gross-debts};
   }
-  /* Verlauf: Kontostände rückwärts aus den Buchungen, offene Rechnungen je Stichtag, manuelle Werte konstant */
-  /* Wann das Geld einer Rechnung auf dem Konto war: verknüpfte Buchung, sonst Eingang mit exakt gleichem Betrag bis 14 Tage vor dem Bezahlt-Datum */
-  let settleCache=null;
-  function settledAt(d){
-    if(!settleCache||settleCache.tx!==tx){
-      const m={};tx.forEach(t=>{if(t.doc_id){const b=day(t.booked_at);if(!(m[t.doc_id]<=b))m[t.doc_id]=b;}});
-      settleCache={tx,m};
-    }
-    if(settleCache.m[d.id]!=null)return settleCache.m[d.id];
-    if(d.status!=='paid'||!d.paidDate)return null;
-    const p=day(d.paidDate),tot=Number(d.total);
-    const hit=tx.filter(t=>t.amount>0&&isEur(t)&&!internal(t)&&Math.abs(t.amount-tot)<0.01&&day(t.booked_at)<=p+DAY&&day(t.booked_at)>=p-14*DAY).map(t=>day(t.booked_at)).sort((x,y)=>y-x)[0];
-    return hit!=null?hit:null;
-  }
+  /* Verlauf: Kontostände rückwärts aus den Buchungen, Sachwerte mit Wertverlust, manuelle Werte konstant */
   function netAt(ts,T){
     const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')&&!isDepotTx(t)&&!isStock(t)&&!isAssetTx(t)).reduce((s,t)=>s+t.amount,0);
     const banks=T.banks-later;
-    const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!((s=>s!=null&&s<=ts)(settledAt(d)))&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
     const things=(DB('assets')||[]).filter(a=>a&&!a.deleted&&a.kind==='sachwert').reduce((s,a)=>s+assetVal(a,ts),0);
-    return banks+recv+T.depot+things-T.debts;
+    return banks+T.depot+things-T.debts;
   }
   let monP='m';
   function month(){
@@ -4569,9 +4569,12 @@ const BF=(()=>{
     const $=id=>document.getElementById(id);
     if(!$('nw-val'))return;
     $('nw-val').textContent=eur(T.net);
-    $('nw-assets').textContent=eur(T.gross);
-    $('nw-debts').textContent=T.debts?'− '+eur(T.debts):'0 €';
-    $('nw-debts').className='num'+(T.debts?' neg':'');
+    const A0=assets(),fa=k=>A0.find(a=>a.kind===k);
+    const sp=[['Konten',eur(T.banks),"BF.openAcc('"+((bankParts()[0]||{}).key||'')+"')"]];
+    if(T.depot)sp.push(['Investments',eur(T.depot),"BF.openAcc('a:"+fa('depot').id+"')"]);
+    if(T.things)sp.push(['Sachwerte',eur(T.things),"BF.openAcc('a:"+fa('sachwert').id+"')"]);
+    sp.push(['Schulden',T.debts?'− '+eur(T.debts):'0 €',fa('schuld')?"BF.openAcc('a:"+fa('schuld').id+"')":"showView('konten')",T.debts?'neg':'']);
+    $('nw-split').innerHTML=sp.map(x=>`<button type="button" onclick="${x[2]}">${x[0]}<b class="num ${x[3]||''}">${x[1]}</b></button>`).join('');
     // Veränderung 30 Tage
     if(tx.length){
       const d30=T.net-netAt(new Date(Date.now()-30*DAY).setHours(23,59,59,999),T);
@@ -4587,27 +4590,28 @@ const BF=(()=>{
     $('home-sync').innerHTML=`<i class="${err?'warn':''}"></i><span>${err?'Abruf-Problem – siehe Einstellungen':(parts.length?'Synchron · '+parts.join(' · '):'Konten werden geladen…')}</span>`;
     // Wo dein Geld liegt
     const banks=bankParts(),A=assets();
-    const L=(name,sub,val,cls)=>`<div class="line"><span>${esc(name)}${sub?` <span class="muted" style="font-size:12px">${esc(sub)}</span>`:''}</span><span class="num ${cls||''}" style="font-weight:600">${val}</span></div>`;
+    const L=(name,sub,val,cls,go)=>`<div class="line${go?' lk':''}"${go?` role="button" tabindex="0" onclick="${go}"`:''}><span>${esc(name)}${sub?` <span class="muted" style="font-size:12px">${esc(sub)}</span>`:''}</span><span class="num ${cls||''}" style="font-weight:600">${val}</span></div>`;
     let h='';
-    h+=`<div class="grp"><div class="lbl">Konten</div>`+(banks.length?banks.map(b=>L(b.name,'',eur(b.value,2))).join(''):'<div class="empty">Noch keine Bank verbunden</div>')+'</div>';
+    h+=`<div class="grp"><div class="lbl">Konten</div>`+(banks.length?banks.map(b=>L(b.name,'',eur(b.value,2),'',"BF.openAcc('"+b.key+"')")).join(''):'<div class="empty">Noch keine Bank verbunden</div>')+'</div>';
     const dep=A.filter(a=>a.kind==='depot');
-    h+=`<div class="grp"><div class="lbl">Investments</div>`+(dep.length?dep.map(a=>L(a.name,a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'',eur(a.value,2))).join(''):'<div class="empty">Noch kein Depot erfasst</div>')+'</div>';
+    h+=`<div class="grp"><div class="lbl">Investments</div>`+(dep.length?dep.map(a=>L(a.name,a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'',eur(a.value,2),'',"BF.openAcc('a:"+a.id+"')")).join(''):'<div class="empty">Noch kein Depot erfasst</div>')+'</div>';
     const oi=openInvoices(),th=A.filter(a=>a.kind==='sachwert');
-    h+=`<div class="grp"><div class="lbl">Forderungen &amp; Sachwerte</div>`+L('Offene Rechnungen',oi.length+' Stück',eur(T.recv,2))+th.map(a=>L(a.name,'',eur(a.value,2))).join('')+'</div>';
+    h+=`<div class="grp"><div class="lbl">Sachwerte</div>`+(th.length?'':'<div class="empty">Noch keine Sachwerte erfasst</div>')+th.map(a=>L(a.name,Number(a.dep)>0?'abzgl. Wertverlust':'',eur(a.value,2),'',"BF.openAcc('a:"+a.id+"')")).join('')+'</div>';
     const dbt=A.filter(a=>a.kind==='schuld');
-    h+=`<div class="grp"><div class="lbl">Schulden</div>`+(dbt.length?dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg')).join(''):L('Amex Kreditkarte','noch nicht verbunden','–'))+'</div>';
+    h+=`<div class="grp"><div class="lbl">Schulden</div>`+(dbt.length?dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg',"BF.openAcc('a:"+a.id+"')")).join(''):L('Amex Kreditkarte','noch nicht verbunden','–'))+'</div>';
     $('where-body').innerHTML=h;
     // Monat
     const M=month();
     $('mon-title').textContent=M.name.charAt(0).toUpperCase()+M.name.slice(1);
     const mr=$('mon-range');if(mr&&!mr.dataset.b){mr.dataset.b=1;mr.querySelectorAll('button').forEach(b=>b.onclick=()=>{monP=b.dataset.p;mr.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));paintHome();});
-      $('mon-more').onclick=e=>{e.preventDefault();AN.open({m:monP==='m'?new Date().getMonth():null});};}
+      $('mon-more').onclick=e=>{e.preventDefault();AN.open({m:monP==='m'?new Date().getMonth():null});};
+      document.querySelectorAll('[data-mon]').forEach(el=>el.onclick=()=>{const k=el.dataset.mon,m=monP==='m'?new Date().getMonth():null;AN.open(k==='in'?{m,inc:true}:k==='out'?{m,tab:'ausgaben'}:{m,bars:true});});}
     $('mon-in').textContent=eur(M.ein);$('mon-out').textContent=eur(M.aus);
     $('mon-net').textContent=signEur(M.net);$('mon-net').className='num '+(M.net>=0?'pos':'neg');
     // Offene Rechnungen
     const list=oi.slice().sort((a,b)=>day(b.date||0)-day(a.date||0));
     const oiSum=list.reduce((s,d)=>s+Number(d.total||0),0);
-    $('home-open-sum').innerHTML=list.length?`<b class="num">${eur(oiSum,2)}</b><span class="muted">kommen noch · ${list.length} ${list.length===1?'Rechnung':'Rechnungen'}</span>`:'';
+    $('home-open-sum').innerHTML=list.length?`<b class="num lk" role="button" tabindex="0" onclick="BF.openInv()">${eur(oiSum,2)}</b><span class="muted">kommen noch · ${list.length} ${list.length===1?'Rechnung':'Rechnungen'}</span>`:'';
     $('home-open').innerHTML=list.length?list.map(d=>{const age=d.date?Math.round((new Date().setHours(0,0,0,0)-new Date(d.date+'T00:00').getTime())/DAY):null;
       const at=age==null?'':age<0?'datiert auf '+new Date(d.date+'T00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):age===0?'heute gestellt':age===1?'gestern gestellt':`vor ${age} Tagen gestellt`;
       return `<div class="line" style="cursor:pointer" onclick="editDoc('${d.id}')"><span><span>${esc(d.number||'')} · ${esc(d.clientName||'')}</span>${at?`<span class="oi-age${age>60?' neg':''}">${at}</span>`:''}</span><span class="num">${eur(d.total,2)}</span></div>`;}).join(''):'<div class="empty">Alles bezahlt.</div>';
@@ -4657,6 +4661,8 @@ const BF=(()=>{
 
   /* ---------- Konten ---------- */
   async function renderKonten(){paintKonten();if(await load())paintKonten();}
+  function openAcc(k){if(k)selAcc=k;showView('konten');window.scrollTo(0,0);const d=document.getElementById('k-detail');if(d&&window.innerWidth<800)setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),60);}
+  function openInv(){const f=document.getElementById('invoice-filter'),q=document.getElementById('invoice-search');if(f)f.value='open';if(q)q.value='';showView('invoices');window.scrollTo(0,0);}
   function paintKonten(){
     const list=document.getElementById('k-list');if(!list)return;
     const banks=bankParts(),A=assets(),n=state.n26||{};
@@ -4766,7 +4772,7 @@ const BF=(()=>{
   // nach dem Login einmal laden
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
-  return {load,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
+  return {load,openAcc,openInv,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
 })();
 // ?n26=ok aus der Adresszeile entfernen
 if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
@@ -4781,7 +4787,7 @@ const AN=(()=>{
   const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
   const MONL=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
   const now=new Date();
-  let P={y:now.getFullYear(),m:null},tab='cashflow',selCat=null,selSrc=null,focusIn=false;
+  let P={y:now.getFullYear(),m:null},tab='cashflow',selCat=null,selSrc=null,focusIn=false,focusBars=false,scrollCat=false;
 
   /* ---------- Kategorien ---------- */
   const CATS=[
@@ -4946,7 +4952,7 @@ const AN=(()=>{
     paint();
     if(await BF.load())paint();
   }
-  function open(opts){tab=(opts&&opts.tab)||'cashflow';P={y:now.getFullYear(),m:opts&&opts.m!=null?opts.m:null};selCat=null;showView('analytics');}
+  function open(opts){opts=opts||{};tab=opts.tab||'cashflow';P={y:opts.y||now.getFullYear(),m:opts.m!=null?opts.m:null};selCat=opts.cat||null;focusIn=!!opts.inc;focusBars=!!opts.bars;scrollCat=!!opts.cat;window.scrollTo(0,0);showView('analytics');}
 
   function paint(){
     if(tab==='umsatz')return;
@@ -4956,8 +4962,14 @@ const AN=(()=>{
     const body=$('an-body');
     if(!T().length){body.innerHTML='<div class="fcard"><div class="empty">Bankdaten werden geladen …</div></div>';return;}
     body.innerHTML=tab==='cashflow'?cashflow():tab==='ausgaben'?ausgaben():tab==='sparen'?sparen():fixkosten();
-    body.querySelectorAll('[data-go]').forEach(e=>e.onclick=ev=>{ev.preventDefault();const g=e.dataset.go.split(':');tab=g[0];selCat=g[1]||null;render();});
-    body.querySelectorAll('[data-cat]').forEach(e=>e.onclick=()=>{selCat=selCat===e.dataset.cat?null:e.dataset.cat;paint();});
+    body.querySelectorAll('[data-go]').forEach(e=>e.onclick=ev=>{if(ev.target.closest('select,input,label'))return;ev.preventDefault();ev.stopPropagation();
+      let g=e.dataset.go,per=null;const at=g.indexOf('@');if(at>=0){per=g.slice(at+1);g=g.slice(0,at);}
+      const c=g.indexOf(':'),t=c>=0?g.slice(0,c):g,cc=c>=0?g.slice(c+1):null;
+      if(per){const q=per.split('-');P={y:+q[0],m:q[1]===''||q[1]==null?null:+q[1]};}
+      if(t==='income'){tab='cashflow';focusIn=true;}else if(t==='bars'){tab='cashflow';focusBars=true;}else tab=t;
+      selCat=cc||null;scrollCat=!!cc;render();if(!cc&&!focusIn&&!focusBars)window.scrollTo({top:0,behavior:'smooth'});});
+    body.querySelectorAll('[data-cat]').forEach(e=>e.onclick=()=>{selCat=selCat===e.dataset.cat?null:e.dataset.cat;scrollCat=!!selCat;paint();});
+    body.querySelectorAll('[data-per]').forEach(e=>e.onclick=()=>{const q=e.dataset.per.split('-');P={y:+q[0],m:+q[1]};paint();});
     body.querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{const r=rules();let v=s.value;
       if(v==='__new'){v=(prompt('Name der neuen Kategorie, z. B. Produktion')||'').trim().slice(0,40);if(!v){paint();return;}r.cats=r.cats||{};if(!r.cats[v])r.cats[v]={};}
       r.cat[s.dataset.k]=v;SET('rules',r);if(typeof toast==='function')toast('Gemerkt: '+s.dataset.n+' → '+v,'success');paint();});
@@ -4966,9 +4978,13 @@ const AN=(()=>{
     body.querySelectorAll('[data-mark]').forEach(e=>e.onclick=()=>setMark(e.dataset.mark,e.dataset.st));
     body.querySelectorAll('[data-src]').forEach(e=>e.onclick=()=>{selSrc=selSrc===e.dataset.src?null:e.dataset.src;paint();});
     body.querySelectorAll('[data-goin]').forEach(e=>e.onclick=()=>{tab='cashflow';focusIn=true;render();});
-    if(focusIn&&tab==='cashflow'){focusIn=false;const el=$('an-income');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('an-flash');setTimeout(()=>el.classList.remove('an-flash'),1400);}}
+    const flash=el=>{if(!el)return;setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60);el.classList.add('an-flash');setTimeout(()=>el.classList.remove('an-flash'),1400);};
+    if(focusIn&&tab==='cashflow'){focusIn=false;flash($('an-income'));}
+    if(focusBars&&tab==='cashflow'){focusBars=false;flash($('an-bars'));}
+    if(scrollCat&&tab==='ausgaben'){scrollCat=false;setTimeout(()=>{const el=$('an-catdetail');if(el&&el.getBoundingClientRect().top>window.innerHeight*.5)el.scrollIntoView({behavior:'smooth',block:'start'});},60);}
     body.querySelectorAll('[data-rdone]').forEach(e=>e.onclick=()=>{revDone=!revDone;paint();});
-    body.querySelectorAll('[data-gocat]').forEach(e=>e.onclick=()=>{tab='ausgaben';selCat=e.dataset.gocat;P={y:now.getFullYear(),m:null};render();});
+    body.querySelectorAll('[data-gocat]').forEach(e=>e.onclick=()=>{tab='ausgaben';selCat=e.dataset.gocat;scrollCat=true;P={y:now.getFullYear(),m:null};render();});
+    body.querySelectorAll('[role=button]').forEach(e=>{if(!e.onkeydown)e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();e.click();}};});
     body.querySelectorAll('[data-rall]').forEach(e=>e.onclick=()=>{revAll=!revAll;paint();});
     if(tab==='cashflow')bindBars();
     body.querySelectorAll('[data-fixadd]').forEach(e=>e.onchange=()=>{if(!e.value)return;const r=rules();r.fixYes=r.fixYes||{};r.fixYes[e.value]=true;delete r.fixNo[e.value];SET('rules',r);if(typeof toast==='function')toast('Als Fixkosten geführt','success');paint();});
@@ -4976,7 +4992,7 @@ const AN=(()=>{
   }
 
   /* ---------- Bausteine ---------- */
-  function tile(l,v,sub,cls,attr){return `<div class="finset an-tile${attr?' lk':''}" ${attr||''}><small>${l}</small><b class="num ${cls||''}">${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;}
+  function tile(l,v,sub,cls,attr){return `<div class="finset an-tile${attr?' lk':''}"${attr&&!/role=/.test(attr)?' role="button" tabindex="0"':''} ${attr||''}><small>${l}</small><b class="num ${cls||''}">${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;}
   /* Ø Einnahmen pro Monat: abgeschlossene Monate mit Bankdaten (laufender Monat nur, wenn es sonst keinen gibt) */
   function avgIn(y){
     const ms=months(y),full=ms.filter(m=>!(y===now.getFullYear()&&m===now.getMonth())),base=full.length?full:ms;
@@ -5036,7 +5052,7 @@ const AN=(()=>{
   }
   function catRows(list,total,max,opts){
     const ri=R().reinv||{};
-    return list.map(([c,v])=>`<div class="an-cat${opts&&opts.sel===c?' sel':''}" ${opts&&opts.click?`data-cat="${esc(c)}"`:''}><div class="row"><span>${esc(c)}${ri[c]?' <span class="tag">weiterberechnet</span>':''}${opts&&opts.note?opts.note(c,v):''}</span><b class="num">${eur(v)}</b></div><div class="an-track"><i style="width:${Math.max(2,v/max*100)}%"></i></div></div>`).join('');
+    return list.map(([c,v])=>`<div class="an-cat${opts&&opts.sel===c?' sel':''}" ${opts&&opts.click?`data-cat="${esc(c)}" role="button" tabindex="0"`:opts&&opts.go?`data-go="ausgaben:${esc(c)}" role="button" tabindex="0"`:''}><div class="row"><span>${esc(c)}${ri[c]?' <span class="tag">weiterberechnet</span>':''}${opts&&opts.note?opts.note(c,v):''}</span><b class="num">${eur(v)}</b></div><div class="an-track"><i style="width:${Math.max(2,v/max*100)}%"></i></div></div>`).join('');
   }
 
   /* ---------- Cashflow ---------- */
@@ -5046,10 +5062,10 @@ const AN=(()=>{
     const docs=paidDocs(y,m).length,rate=ein>0?Math.round(net/ein*100):null;
     const cats=byCat(O),F=fixed(),fsum=F.reduce((s,f)=>s+f.amt,0);
     const ms=months(now.getFullYear()),avgOut=ms.length?sumO(outs(now.getFullYear()))/ms.length:0;
-    return `<div class="an-tiles">${tile('Einnahmen',eur(ein),invIn?'davon '+eur(invIn)+' aus Rechnungen':'keine Rechnungszahlungen','pos','data-goin="1"')}${tile('Ausgaben',eur(aus),'ohne Umbuchungen, abzüglich Erstattungen','','data-go="ausgaben"')}${tile('Bilanz',(net<0?'− ':'+ ')+eur(Math.abs(net)),'Einnahmen minus Ausgaben',net<0?'neg':'pos')}${tile('Sparquote',rate==null?'–':rate<-100?'< −100 %':rate+' %',rate==null?'keine Einnahmen':rate>=0?'vom Einkommen behalten':'mehr ausgegeben als eingenommen')}</div>
-    <div class="an-grid"><section class="fcard an-wide"><div class="row"><h2>Monat für Monat</h2><div class="an-legend"><span><i style="background:var(--green)"></i>Einnahmen</span><span><i style="background:var(--orange)"></i>Ausgaben</span><span><i class="an-dash"></i>Ø Einnahmen</span></div></div>${(()=>{const A=avgIn(y);return A.v>0?`<div class="an-avg"><small>Ø Einnahmen pro Monat</small><b class="num pos">${eur(A.v)}</b><span class="muted">${A.n} ${A.full?'abgeschlossene ':''}Monat${A.n===1?'':'e'} ${y}</span></div>`:'';})()}${bars(y,m)}<div class="muted an-hint">Darüberfahren oder gedrückt halten zeigt die Werte · Balken antippen öffnet Einnahmen bzw. Ausgaben des Monats</div></section>
+    return `<div class="an-tiles">${tile('Einnahmen',eur(ein),invIn?'davon '+eur(invIn)+' aus Rechnungen':'keine Rechnungszahlungen','pos','data-goin="1"')}${tile('Ausgaben',eur(aus),'ohne Umbuchungen, abzüglich Erstattungen','','data-go="ausgaben"')}${tile('Bilanz',(net<0?'− ':'+ ')+eur(Math.abs(net)),'Einnahmen minus Ausgaben',net<0?'neg':'pos','data-go="bars" role="button" tabindex="0"')}${tile('Sparquote',rate==null?'–':rate<-100?'< −100 %':rate+' %',rate==null?'keine Einnahmen':rate>=0?'vom Einkommen behalten':'mehr ausgegeben als eingenommen','','data-go="bars" role="button" tabindex="0"')}</div>
+    <div class="an-grid"><section class="fcard an-wide" id="an-bars"><div class="row"><h2>Monat für Monat</h2><div class="an-legend"><span><i style="background:var(--green)"></i>Einnahmen</span><span><i style="background:var(--orange)"></i>Ausgaben</span><span><i class="an-dash"></i>Ø Einnahmen</span></div></div>${(()=>{const A=avgIn(y);return A.v>0?`<div class="an-avg"><small>Ø Einnahmen pro Monat</small><b class="num pos">${eur(A.v)}</b><span class="muted">${A.n} ${A.full?'abgeschlossene ':''}Monat${A.n===1?'':'e'} ${y}</span></div>`:'';})()}${bars(y,m)}<div class="muted an-hint">Darüberfahren oder gedrückt halten zeigt die Werte · Balken antippen öffnet Einnahmen bzw. Ausgaben des Monats</div></section>
     ${income(y,m,I,ein)}
-    <section class="fcard"><div class="row"><h2>Wofür das Geld rausgeht</h2><a href="#" class="lnk" data-go="ausgaben">Alle Kategorien</a></div><div class="an-cats">${cats.length?catRows(cats.slice(0,6),aus,cats[0][1]):'<div class="empty">Keine Ausgaben in diesem Zeitraum</div>'}</div></section>
+    <section class="fcard"><div class="row"><h2>Wofür das Geld rausgeht</h2><a href="#" class="lnk" data-go="ausgaben">Alle Kategorien</a></div><div class="an-cats">${cats.length?catRows(cats.slice(0,6),aus,cats[0][1],{go:true}):'<div class="empty">Keine Ausgaben in diesem Zeitraum</div>'}</div></section>
     <section class="fcard an-fixcard" data-go="fixkosten" style="cursor:pointer"><div class="row"><h2>Fixkosten</h2><span class="lnk">Verträge</span></div><div class="an-big num">${eur(fsum,2)}<small> pro Monat</small></div><div class="muted" style="font-size:13px">${F.length} Vertr${F.length===1?'ag':'äge'} · ${eur(fsum*12)} im Jahr${avgOut?` · ${Math.round(fsum/avgOut*100)} % deiner Ausgaben`:''}</div>${F.filter(f=>f.chg>0).slice(0,2).map(f=>`<div class="an-note">${esc(f.name)} ist um ${eur(f.chg,2)} teurer geworden.</div>`).join('')}</section></div>
     ${review(y,m)}
     <div class="muted an-foot">Nur EUR-Buchungen. Umbuchungen zwischen deinen Konten, Investments (Depot, Krypto) und Buchungen ohne Empfänger (bis du sie als echt markierst) zählen nicht. Die Amex-Abrechnung zählt als eine Ausgabe, bis Amex verbunden ist.</div>`;
@@ -5139,13 +5155,13 @@ const AN=(()=>{
     if(selCat){
       const list=O.filter(t=>cat(t)===selCat).sort((a,b)=>Math.abs(b.amount)-Math.abs(a.amount));
       const ref=m!=null?m:(y===now.getFullYear()?now.getMonth():11);
-      const six=Array.from({length:6},(_,i)=>{let mm=ref-5+i,yy=y;if(mm<0){mm+=12;yy--;}return {l:MON[mm],v:Math.max(0,sumO(outs(yy,mm).filter(t=>cat(t)===selCat))),cur:m!=null&&mm===m&&yy===y};});
+      const six=Array.from({length:6},(_,i)=>{let mm=ref-5+i,yy=y;if(mm<0){mm+=12;yy--;}return {l:MON[mm],y:yy,m:mm,v:Math.max(0,sumO(outs(yy,mm).filter(t=>cat(t)===selCat))),cur:m!=null&&mm===m&&yy===y};});
       const mx=Math.max(1,...six.map(s=>s.v));
       const opts=c=>allCats().map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('')+'<option value="__new">+ Neue Kategorie …</option>';
-      detail=`<section class="fcard"><div class="row"><h2>${esc(selCat)}</h2><button type="button" class="lnk" data-cat="${esc(selCat)}">Schließen</button></div>
+      detail=`<section class="fcard" id="an-catdetail"><div class="row"><h2>${esc(selCat)}</h2><button type="button" class="lnk" data-cat="${esc(selCat)}">Schließen</button></div>
         <label class="an-reinv"><input type="checkbox" data-reinv="${esc(selCat)}"${(R().reinv||{})[selCat]?' checked':''}> wird weiterberechnet <span class="muted">(zählt im Cashflow, nicht in der Spar-Übersicht)</span></label>
         <div class="an-tiles two">${tile(m!=null?MONL[m]:String(y),eur(sumO(list)))}${tile('Ø pro Monat '+y,eur(avgCat(selCat)))}</div>
-        <div class="an-mini">${six.map(s=>`<div><i style="height:${Math.max(3,s.v/mx*60)}px" class="${s.cur?'cur':''}"></i><span>${s.l}</span></div>`).join('')}</div>
+        <div class="an-mini">${six.map(s=>`<div data-per="${s.y}-${s.m}" role="button" tabindex="0" title="${MONL[s.m]} ${s.y} öffnen"><i style="height:${Math.max(3,s.v/mx*60)}px" class="${s.cur?'cur':''}"></i><span>${s.l}</span></div>`).join('')}</div>
         <div>${list.slice(0,40).map(t=>`<div class="line an-tx"><div><div style="font-weight:600">${esc(name(t))}</div><div class="muted" style="font-size:12px">${t.source==='wise'?'Wise':'N26'} · ${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</div></div><div class="an-txr"><span class="num${t.amount>0?' pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}${t.amount>0?' <small class="muted" style="font-weight:500">Erstattung</small>':''}</span><select data-k="${esc(key(t))}" data-n="${esc(name(t))}" aria-label="Kategorie">${opts(cat(t))}</select>${t.amount<=-200?`<button type="button" class="lnk an-asset" data-asset="${esc(t.id)}">→ Sachwert</button>`:''}</div></div>`).join('')||'<div class="empty">Keine Buchungen</div>'}</div>
         <div class="muted an-hint">Falsch einsortiert? Kategorie ändern, die App merkt sich den Händler. Eine Anschaffung wie ein Motorrad oder eine Kamera machst du mit „→ Sachwert“ zu einem Teil deines Vermögens.</div></section>`;
     }
@@ -5176,24 +5192,24 @@ const AN=(()=>{
     const mx=cats.length?cats[0][1]:1,lbl=last.length===1?'letzten Monat':`Ø der letzten ${last.length} Monate`;
     const trend=c=>{const p=Pv[c]||0;if(!prev.length||p<50)return '';const d=(L[c]-p)/p*100;return Math.abs(d)<10?'<span>wie sonst</span> · ':d>200?`<b class="neg">▲ deutlich mehr als sonst</b> · `:`<b class="${d>0?'neg':'pos'}">${d>0?'▲':'▼'} ${Math.round(Math.abs(d))} % ${d>0?'mehr':'weniger'} als sonst</b> · `;};
     const big=T().filter(t=>t.amount<=-300&&real(t)&&isVar(t)&&last.some(p=>inPer(t,p.y,p.m))&&cat(t)!=='Amex-Abrechnung').sort((a,b)=>a.amount-b.amount).slice(0,8);
-    const fr={};T().filter(t=>t.amount<0&&real(t)&&isVar(t)&&last.some(p=>inPer(t,p.y,p.m))).forEach(t=>{const k=fkey(t);(fr[k]=fr[k]||{n:clean(name(t)),l:[]}).l.push(-t.amount);});
-    const often=Object.values(fr).filter(v=>v.l.length>=5&&v.l.reduce((s,x)=>s+x,0)/v.l.length<40).map(v=>({n:v.n,c:v.l.length,m:v.l.reduce((s,x)=>s+x,0)/last.length})).sort((a,b)=>b.m-a.m).slice(0,6);
+    const fr={};T().filter(t=>t.amount<0&&real(t)&&isVar(t)&&last.some(p=>inPer(t,p.y,p.m))).forEach(t=>{const k=fkey(t);(fr[k]=fr[k]||{n:clean(name(t)),cat:cat(t),l:[]}).l.push(-t.amount);});
+    const often=Object.values(fr).filter(v=>v.l.length>=5&&v.l.reduce((s,x)=>s+x,0)/v.l.length<40).map(v=>({n:v.n,c:v.l.length,cat:v.cat,m:v.l.reduce((s,x)=>s+x,0)/last.length})).sort((a,b)=>b.m-a.m).slice(0,6);
     const A=(DB('assets')||[]).filter(a=>a&&!a.deleted&&a.kind==='sachwert'&&Number(a.dep)>0);
     const depM=A.reduce((s,a)=>s+(Number(a.base)||0)*Number(a.dep)/100/12,0);
     const amex=L['Amex-Abrechnung']||0,net=ein-aus;
-    return `<div class="an-tiles">${tile('Übrig pro Monat',(net<0?'− ':'+ ')+eur(Math.abs(net)),lbl,net<0?'neg':'pos')}${tile('Ausgaben pro Monat',eur(aus),'ohne Umbuchungen und Investments')}${tile('Davon beeinflussbar',eur(vsum),'ohne Fixkosten, Steuern'+(reinv?', Weiterberechnetes':''))}${tile('Fixkosten',eur(fsum),F.length+(F.length===1?' Vertrag':' Verträge')+' · '+eur(fsum*12)+' im Jahr')}</div>
+    return `<div class="an-tiles">${tile('Übrig pro Monat',(net<0?'− ':'+ ')+eur(Math.abs(net)),lbl,net<0?'neg':'pos','data-go="bars"')}${tile('Ausgaben pro Monat',eur(aus),'ohne Umbuchungen und Investments','','data-go="ausgaben"')}${tile('Davon beeinflussbar',eur(vsum),'ohne Fixkosten, Steuern'+(reinv?', Weiterberechnetes':''),'','data-go="ausgaben"')}${tile('Fixkosten',eur(fsum),F.length+(F.length===1?' Vertrag':' Verträge')+' · '+eur(fsum*12)+' im Jahr','','data-go="fixkosten"')}</div>
     <div class="an-grid">
       <section class="fcard an-wide"><div class="row"><h2>Wo das meiste Geld hingeht</h2><span class="muted" style="font-size:13px">${lbl} · ohne Fixkosten</span></div>
         <div class="an-cats">${cats.map(([c,v])=>`<div class="an-cat" data-gocat="${esc(c)}" style="cursor:pointer"><div class="row"><span>${esc(c)}</span><b class="num">${eur(v)}<small class="muted"> /Monat</small></b></div><div class="an-track"><i style="width:${Math.max(2,v/mx*100)}%"></i></div><div class="muted an-save">${trend(c)}${c==='Amex-Abrechnung'?'Ohne Einzelumsätze lässt sich hier nicht weiter aufschlüsseln, wofür es war.':`20 % weniger wären ${eur(v*.2*12)} mehr im Jahr`}</div></div>`).join('')||'<div class="empty">Keine variablen Ausgaben</div>'}</div></section>
-      <section class="fcard"><h2>Häufige Kleinbeträge</h2><div class="muted" style="font-size:13px;margin:4px 0 6px">Viele kleine Zahlungen fallen kaum auf, summieren sich aber.</div>${often.map(o=>`<div class="line"><div><div style="font-weight:600">${esc(o.n)}</div><div class="muted" style="font-size:12px">${o.c}× in ${last.length} Monat${last.length===1?'':'en'}</div></div><span class="num" style="font-weight:600">${eur(o.m)}<small class="muted"> /Monat</small></span></div>`).join('')||'<div class="empty">Keine auffälligen Kleinbeträge</div>'}</section>
-      <section class="fcard"><h2>Größere Einzelausgaben</h2><div class="muted" style="font-size:13px;margin:4px 0 6px">ab 300 € in den letzten ${last.length} Monaten, ohne Fixkosten</div>${big.map(t=>`<div class="line"><div><div style="font-weight:600">${esc(clean(name(t)))}</div><div class="muted" style="font-size:12px">${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})} · ${esc(cat(t))}</div></div><span class="num" style="font-weight:600">${eur(-t.amount)}</span></div>`).join('')||'<div class="empty">Keine</div>'}</section>
-      <section class="fcard"><div class="row"><h2>Fixkosten im Jahr</h2><a href="#" class="lnk" data-go="fixkosten">Verträge</a></div>${F.slice().sort((a,b)=>b.amt-a.amt).slice(0,8).map(f=>`<div class="line"><span>${esc(clean(f.name))}</span><span class="num" style="font-weight:600">${eur(f.amt*12)}</span></div>`).join('')||'<div class="empty">Keine erkannt</div>'}<div class="line"><b>Zusammen</b><b class="num">${eur(fsum*12)}</b></div></section>
+      <section class="fcard"><h2>Häufige Kleinbeträge</h2><div class="muted" style="font-size:13px;margin:4px 0 6px">Viele kleine Zahlungen fallen kaum auf, summieren sich aber.</div>${often.map(o=>`<div class="line" data-gocat="${esc(o.cat)}" role="button" tabindex="0"><div><div style="font-weight:600">${esc(o.n)}</div><div class="muted" style="font-size:12px">${o.c}× in ${last.length} Monat${last.length===1?'':'en'}</div></div><span class="num" style="font-weight:600">${eur(o.m)}<small class="muted"> /Monat</small></span></div>`).join('')||'<div class="empty">Keine auffälligen Kleinbeträge</div>'}</section>
+      <section class="fcard"><h2>Größere Einzelausgaben</h2><div class="muted" style="font-size:13px;margin:4px 0 6px">ab 300 € in den letzten ${last.length} Monaten, ohne Fixkosten</div>${big.map(t=>`<div class="line" data-go="ausgaben:${esc(cat(t))}@${dt(t).getFullYear()}-${dt(t).getMonth()}" role="button" tabindex="0"><div><div style="font-weight:600">${esc(clean(name(t)))}</div><div class="muted" style="font-size:12px">${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})} · ${esc(cat(t))}</div></div><span class="num" style="font-weight:600">${eur(-t.amount)}</span></div>`).join('')||'<div class="empty">Keine</div>'}</section>
+      <section class="fcard"><div class="row"><h2>Fixkosten im Jahr</h2><a href="#" class="lnk" data-go="fixkosten">Verträge</a></div>${F.slice().sort((a,b)=>b.amt-a.amt).slice(0,8).map(f=>`<div class="line" data-go="fixkosten" role="button" tabindex="0"><span>${esc(clean(f.name))}</span><span class="num" style="font-weight:600">${eur(f.amt*12)}</span></div>`).join('')||'<div class="empty">Keine erkannt</div>'}<div class="line"><b>Zusammen</b><b class="num">${eur(fsum*12)}</b></div></section>
       <section class="fcard"><h2>Sonst gut zu wissen</h2>
-        ${depM?`<div class="line"><div><div style="font-weight:600">Wertverlust deiner Sachwerte</div><div class="muted" style="font-size:12px">${A.map(a=>esc(a.name)).join(', ')} · zählt nicht im Cashflow</div></div><span class="num" style="font-weight:600">${eur(depM)}<small class="muted"> /Monat</small></span></div>`:''}
-        ${tax?`<div class="line"><div><div style="font-weight:600">Steuern & Abgaben</div><div class="muted" style="font-size:12px">${lbl} · nicht beeinflussbar gezählt</div></div><span class="num" style="font-weight:600">${eur(tax)}<small class="muted"> /Monat</small></span></div>`:''}
+        ${depM?`<div class="line" role="button" tabindex="0" onclick="BF.openAcc('a:${A[0].id}')" style="cursor:pointer"><div><div style="font-weight:600">Wertverlust deiner Sachwerte</div><div class="muted" style="font-size:12px">${A.map(a=>esc(a.name)).join(', ')} · zählt nicht im Cashflow</div></div><span class="num" style="font-weight:600">${eur(depM)}<small class="muted"> /Monat</small></span></div>`:''}
+        ${tax?`<div class="line" data-gocat="Steuern &amp; Abgaben" role="button" tabindex="0"><div><div style="font-weight:600">Steuern & Abgaben</div><div class="muted" style="font-size:12px">${lbl} · nicht beeinflussbar gezählt</div></div><span class="num" style="font-weight:600">${eur(tax)}<small class="muted"> /Monat</small></span></div>`:''}
         ${reinv?`<div class="line"><div><div style="font-weight:600">Weiterberechnete Kosten</div><div class="muted" style="font-size:12px">kommen über Rechnungen zurück</div></div><span class="num" style="font-weight:600">${eur(reinv)}<small class="muted"> /Monat</small></span></div>`:''}
-        ${amex?`<div class="line"><div><div style="font-weight:600">Amex-Abrechnung</div><div class="muted" style="font-size:12px">${Math.round(amex/Math.max(1,vsum)*100)} % deiner beeinflussbaren Ausgaben ohne Details</div></div><span class="num" style="font-weight:600">${eur(amex)}<small class="muted"> /Monat</small></span></div>`:''}
-        <div class="line"><div><div style="font-weight:600">Einnahmen</div><div class="muted" style="font-size:12px">${lbl}</div></div><span class="num pos" style="font-weight:600">${eur(ein)}</span></div></section>
+        ${amex?`<div class="line" data-gocat="Amex-Abrechnung" role="button" tabindex="0"><div><div style="font-weight:600">Amex-Abrechnung</div><div class="muted" style="font-size:12px">${Math.round(amex/Math.max(1,vsum)*100)} % deiner beeinflussbaren Ausgaben ohne Details</div></div><span class="num" style="font-weight:600">${eur(amex)}<small class="muted"> /Monat</small></span></div>`:''}
+        <div class="line" data-go="income" role="button" tabindex="0"><div><div style="font-weight:600">Einnahmen</div><div class="muted" style="font-size:12px">${lbl}</div></div><span class="num pos" style="font-weight:600">${eur(ein)}</span></div></section>
     </div>
     <div class="muted an-foot">Verglichen werden die letzten ${last.length} abgeschlossenen Monate mit den ${prev.length} Monaten davor. Fixkosten, Steuern, Weiterberechnetes, Umbuchungen, MoneyBeams, Investments und Anschaffungen zählen hier nicht als beeinflussbar.</div>`;
   }
