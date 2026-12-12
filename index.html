@@ -4134,6 +4134,12 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .ctiles>div{padding:10px 12px}
 .ctiles small{display:block;font-size:11px;color:var(--muted)}
 .ctiles b{font-size:14px;font-weight:600}
+@media (min-width:761px) and (max-width:1180px){
+  .nw-left{width:270px}
+  .home-grid,.kgrid{flex-direction:column}
+  .home-grid>.fcard,.home-side,.klist{width:100%;box-sizing:border-box}
+  .home-side{order:-1}
+}
 @media (max-width:760px){
   .nav-item.nav-settings{display:none!important}
   .rech-tabs{margin:18px 16px 0;max-width:calc(100% - 32px)}
@@ -4219,7 +4225,7 @@ const BF=(()=>{
   }
 
   /* ---------- Regeln ---------- */
-  const OWN=/saggau|birdseye|wise payments|transferwise/i;
+  const OWN=/laurens\s+(georg\s+)?saggau|birdseye|wise payments|transferwise/i;
   function internal(t){
     const k=(t.kind||'').toUpperCase();
     if(k==='CONVERSION'||k==='MONEY_ADDED')return true;
@@ -4262,7 +4268,8 @@ const BF=(()=>{
   function netAt(ts,T){
     const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')).reduce((s,t)=>s+t.amount,0);
     const banks=T.banks-later;
-    const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
+    const booked={};tx.forEach(t=>{if(t.doc_id){const b=day(t.booked_at);if(!(booked[t.doc_id]<=b))booked[t.doc_id]=b;}});
+    const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!(booked[d.id]<=ts)&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
     return banks+recv+T.depot+T.things-T.debts;
   }
   function month(){
