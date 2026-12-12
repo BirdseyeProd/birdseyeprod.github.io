@@ -4288,7 +4288,7 @@ const BF=(()=>{
   }
 
   /* ---------- Regeln ---------- */
-  const OWN=/laurens\s+(georg\s+)?saggau|birdseye|wise payments|transferwise/i;
+  const OWN=/laurens\s+(georg\s+)?saggau|birdseye|wise payments|transferwise|^wise$/i;
   function internal(t){
     const k=(t.kind||'').toUpperCase();
     if(k==='CONVERSION'||k==='MONEY_ADDED')return true;
@@ -4583,12 +4583,12 @@ const AN=(()=>{
     ['Wohnen & Energie',/miete|vermieter|hausverwaltung|stadtwerke|mainova|strom|energie|\be\.?on\b|vattenfall/i],
     ['Telefon & Internet',/telekom|vodafone|\bo2\b|telefonica|1&1|1und1|congstar|fraenk/i],
     ['Software & Abos',/adobe|google|spotify|netflix|frame\.io|dropbox|apple\.com|itunes|icloud|openai|chatgpt|claude\.ai|notion|microsoft|github|vimeo|youtube|figma|canva|squarespace|\bwix\b|supabase|disney|prime video|audible|patreon|envato|artlist|musicbed|epidemic/i],
-    ['Equipment & Technik',/teltec|b&h|bhphoto|smallrig|røde|\brode\b|\bsony\b|\bdji\b|apple store|calumet|foto ?koch|adorama|thomann|cyberport|media ?markt|saturn|tilta|blackmagic|sennheiser|aputure|nanlite|peak design|sandisk|gopro|hasselblad|vespid/i],
+    ['Equipment & Technik',/teltec|b&h|bhphoto|smallrig|røde|\brode\b|\bsony\b|\bdji\b|apple store|calumet|foto ?koch|adorama|thomann|cyberport|media ?markt|saturn|tilta|blackmagic|sennheiser|aputure|nanlite|peak design|sandisk|gopro|hasselblad|vespid|tamron|kameraexpr|coolblue|nimmfilm/i],
     ['Fahrzeug & Mobilität',/\bshell\b|\baral\b|\besso\b|totalenergies|\bjet\b|tankstelle|\bagip\b|garagenmax|parkhaus|parken|parking|louis motorrad|polo motorrad|yamaha|\badac\b|\bkfz\b|werkstatt|reifen|land rover|\bsixt\b|share now|\btier\b|\blime\b|\bbolt\b|\buber\b(?! eats)|taxi|db vertrieb|deutsche bahn|\bbahn\b|\brmv\b|\bvgf\b/i],
-    ['Reisen',/lufthan|eurowings|ryanair|condor|easyjet|airline|airways|air france|\bklm\b|airbnb|booking\.com|hotel|hostel|expedia|flixbus|roadsurfer/i],
-    ['Essen & Alltag',/\brewe\b|edeka|\baldi\b|\blidl\b|\bpenny\b|\bnetto\b|\bdm\b|dm-drogerie|rossmann|alnatura|kaufland|tegut|denns|restaurant|ristorante|pizzeria|\bcafe\b|café|coffee|starbucks|lieferando|wolt|uber eats|mcdonald|burger|bäckerei|baeckerei|backhaus|kiosk|supermarkt/i],
-    ['Gesundheit & Sport',/classpass|urban sports|fitness|apotheke|\barzt\b|praxis|mcfit|skydive|fallschirm|decathlon/i],
-    ['Shopping',/amazon|amzn|zalando|\botto\b|\bebay\b|\bikea\b|h&m|uniqlo|\bzara\b|about you/i],
+    ['Reisen',/lufthan|eurowings|ryanair|condor|easyjet|airline|airways|air france|\bklm\b|airbnb|booking\.com|hotel|hostel|expedia|flixbus|roadsurfer|united\d|british a|air europ|holafly|immigration|visa tanza|blue tomato/i],
+    ['Essen & Alltag',/\brewe\b|edeka|\baldi\b|\blidl\b|\bpenny\b|\bnetto\b|\bdm\b|dm-drogerie|rossmann|alnatura|kaufland|tegut|denns|restaurant|ristorante|pizzeria|\bcafe\b|café|coffee|starbucks|lieferando|wolt|uber eats|mcdonald|burger|bäckerei|baeckerei|backhaus|kiosk|supermarkt|monoprix|carrefour|market\b|spar\b/i],
+    ['Gesundheit & Sport',/classpass|urban sports|fitness|apotheke|\barzt\b|praxis|mcfit|skydive|fallschirm|decathlon|hospital|ärzte|aerzte|laserzentrum|\bdr\.\s/i],
+    ['Shopping',/amazon|amzn|zalando|\botto\b|\bebay\b|\bikea\b|h&m|uniqlo|\bzara\b|about you|kleinanzeigen|^sp\s/i],
     ['Bargeld',/geldautomat|\batm\b|bargeld/i],
     ['Bankgebühren',/gebühr für|kontoführung|bank fee/i],
     ['Krypto',/mercuryo|coinbase|kraken|binance|bitpanda/i]
