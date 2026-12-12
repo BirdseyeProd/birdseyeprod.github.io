@@ -4400,18 +4400,18 @@ const BF=(()=>{
     const all=parseCsv(text,(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',');
     const h=(all.shift()||[]).map(x=>x.trim().toLowerCase());
     const col=re=>h.findIndex(x=>re.test(x));
-    const ci={d:col(/booking date|buchungsdatum|^datum$/),p:col(/partner name|zahlungsbeteiligter|empfänger|payee/),r:col(/payment reference|verwendungszweck/),a:col(/amount \(eur\)|^betrag/),k:col(/account name|kontoname/)};
+    const ci={d:col(/booking date|buchungsdatum|^datum$/),p:col(/partner name|zahlungsbeteiligter|empfänger|payee/),r:col(/payment reference|verwendungszweck/),a:col(/amount \(eur\)|^betrag/),k:col(/account name|kontoname/),t:col(/^type$|umsatztyp|transaktionstyp/)};
     if(ci.d<0||ci.p<0||ci.a<0)return {err:'Das sieht nicht nach einem N26-CSV-Export aus.'};
     const own=new Set(['hauptkonto']);if(ci.k>=0)all.forEach(r=>{if(r[ci.k])own.add(r[ci.k].trim().toLowerCase());});
     const ds=s=>Date.parse(String(s).trim().slice(0,10));
-    const rows=all.filter(r=>r.length>ci.a&&r[ci.d]).map(r=>({d:ds(r[ci.d]),p:(r[ci.p]||'').trim(),r:ci.r>=0?(r[ci.r]||'').trim():'',a:csvAmt(r[ci.a])}))
-      .filter(r=>r.p&&isFinite(r.a)&&isFinite(r.d)&&!own.has(r.p.toLowerCase())&&!/^von .+ nach /i.test(r.r));
+    const rows=all.filter(r=>r.length>ci.a&&r[ci.d]).map(r=>({d:ds(r[ci.d]),p:(r[ci.p]||'').trim(),r:ci.r>=0?(r[ci.r]||'').trim():'',a:csvAmt(r[ci.a]),ty:ci.t>=0?(r[ci.t]||'').trim():''}))
+      .filter(r=>r.p&&isFinite(r.a)&&isFinite(r.d)&&!own.has(r.p.toLowerCase())&&!/^von .+ nach /i.test(r.r)&&!/presentment|reward|fee/i.test(r.ty)); // Kartenzahlungen, Cashback, Gebühren kommen mit Namen über die Schnittstelle
     const rr=DBo('rules'),names=rr.names||{},used=new Set(),mb={};
     const cand=tx.filter(t=>t.source==='n26'&&t.id&&!(t.counterparty||'').trim()&&!(t.reference||'').trim()&&!names[t.id]);
     let n=0;
     cand.forEach(t=>{
       const d=ds(t.booked_at);let best=-1,bd=Infinity;
-      rows.forEach((r,i)=>{if(used.has(i)||Math.abs(r.a-t.amount)>0.005)return;const dd=Math.abs(r.d-d);if(dd<=3*DAY&&dd<bd){bd=dd;best=i;}});
+      rows.forEach((r,i)=>{if(used.has(i)||Math.abs(r.a-t.amount)>0.005)return;if(r.ty&&(t.sub==='BOOK')!==/moneybeam/i.test(r.ty))return;const dd=Math.abs(r.d-d);if(dd<=3*DAY&&dd<bd){bd=dd;best=i;}});
       if(best<0)return;used.add(best);const r=rows[best];
       names[t.id]=[r.p,r.r];n++;if(t.sub==='BOOK')mb[r.p]=(mb[r.p]||0)+1;
     });
