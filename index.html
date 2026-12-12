@@ -1022,7 +1022,8 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
     <div class="home-grid">
       <section class="fcard" id="home-where"><div class="row"><h2>Wo dein Geld liegt</h2><button type="button" class="lnk" onclick="showView('konten')">Alle Konten</button></div><div id="where-body"></div></section>
       <div class="home-side">
-        <section class="fcard"><div class="row"><h2 id="mon-title">Dieser Monat</h2><span class="muted" style="font-size:12px">ohne Umbuchungen</span></div>
+        <section class="fcard"><div class="row"><h2 id="mon-title">Dieser Monat</h2><div class="nw-range" id="mon-range"><button data-p="m" class="active">Monat</button><button data-p="y">Jahr</button></div></div>
+          <div class="muted" style="font-size:12px;margin-top:4px">ohne Umbuchungen · <a href="#" id="mon-more" style="color:var(--orange);font-weight:600;text-decoration:none">Details in Analytics →</a></div>
           <div class="mtiles"><div class="finset"><small>Einnahmen</small><b class="num pos" id="mon-in">–</b></div><div class="finset"><small>Ausgaben</small><b class="num" id="mon-out">–</b></div><div class="finset"><small>Bilanz</small><b class="num" id="mon-net">–</b></div></div>
         </section>
         <section class="fcard"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Zum Rechnungsportal</button></div><div id="home-open"></div></section>
@@ -4284,12 +4285,13 @@ const BF=(()=>{
     const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&!((s=>s!=null&&s<=ts)(settledAt(d)))&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
     return banks+recv+T.depot+T.things-T.debts;
   }
+  let monP='m';
   function month(){
     const now=new Date(),y=now.getFullYear(),m=now.getMonth();
-    const inM=tx.filter(t=>{const d=new Date(t.booked_at);return d.getFullYear()===y&&d.getMonth()===m&&isEur(t)&&!internal(t);});
+    const inM=tx.filter(t=>{const d=new Date(t.booked_at);return d.getFullYear()===y&&(monP==='y'||d.getMonth()===m)&&isEur(t)&&!internal(t);});
     const ein=inM.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0);
     const aus=-inM.filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0);
-    return {name:now.toLocaleDateString('de-DE',{month:'long'}),ein,aus,net:ein-aus};
+    return {name:monP==='y'?'Jahr '+y:now.toLocaleDateString('de-DE',{month:'long'}),ein,aus,net:ein-aus};
   }
   function ago(iso){
     if(!iso)return'noch nie';
@@ -4342,6 +4344,8 @@ const BF=(()=>{
     // Monat
     const M=month();
     $('mon-title').textContent=M.name.charAt(0).toUpperCase()+M.name.slice(1);
+    const mr=$('mon-range');if(mr&&!mr.dataset.b){mr.dataset.b=1;mr.querySelectorAll('button').forEach(b=>b.onclick=()=>{monP=b.dataset.p;mr.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));paintHome();});
+      $('mon-more').onclick=e=>{e.preventDefault();showView('analytics');};}
     $('mon-in').textContent=eur(M.ein);$('mon-out').textContent=eur(M.aus);
     $('mon-net').textContent=signEur(M.net);$('mon-net').className='num '+(M.net>=0?'pos':'neg');
     // Offene Rechnungen
