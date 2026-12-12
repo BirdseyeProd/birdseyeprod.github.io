@@ -4212,6 +4212,9 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-fgroup{margin-top:16px}
 .an-fgroup em{font-style:normal;font-size:12px;font-weight:600;margin-left:4px}
 .an-nofix{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+.an-review{margin-top:24px}
+.an-rbtn{display:flex;gap:14px}
+.an-keep{color:var(--muted)}
 @media (max-width:1180px){.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-grid{grid-template-columns:minmax(0,1fr)}.an-wide2{grid-row:auto}}
 @media (max-width:760px){
   .an-tabs{margin:46px 0 16px;width:100%;box-sizing:border-box}.an-tabs button{flex:1;padding:8px 10px}
@@ -4292,12 +4295,38 @@ const BF=(()=>{
     if(isDepotTx(t))return true;
     if(/^(converted|moved)\b/i.test(t.description||''))return true;
     if(/gesendet mit n26|sent from n26/i.test(t.reference||''))return true;
+    if(t.source==='n26'&&/^von .+ nach .+/i.test(t.reference||''))return true; // N26: zwischen eigenen Konten und Spaces
+    if(t.id&&pairs().has(t.id))return true;
     if(OWN.test(t.counterparty||''))return true;
     if(amexConnected()&&/american express|amex/i.test(t.counterparty||''))return true; // Kartenabrechnung zählt dann nicht doppelt
     return false;
   }
   /* Ein- und Auszahlungen Depot: im Depot-Eintrag als Buchungs-IDs hinterlegt */
-  const isDepotTx=t=>!!t.id&&assets().some(a=>a.kind==='depot'&&Array.isArray(a.transfers)&&a.transfers.includes(t.id));
+  let depCache={raw:null,set:new Set()};
+  function depotIds(){
+    const raw=localStorage.getItem('bs_assets')||'';
+    if(raw!==depCache.raw){const s=new Set();assets().forEach(a=>{if(a.kind==='depot'&&Array.isArray(a.transfers))a.transfers.forEach(i=>s.add(i));});depCache={raw,set:s};}
+    return depCache.set;
+  }
+  const isDepotTx=t=>!!t.id&&depotIds().has(t.id);
+  /* Gegenbuchungen zwischen zwei eigenen N26-Konten (ohne Empfängername, gleicher Betrag, höchstens 2 Tage auseinander) */
+  let pairCache={tx:null,set:new Set()};
+  function pairs(){
+    if(pairCache.tx===tx)return pairCache.set;
+    const set=new Set(),pool=tx.filter(t=>t.source==='n26'&&t.id&&!(t.counterparty||'').trim());
+    const pos=pool.filter(t=>t.amount>0);
+    pool.filter(t=>t.amount<0).forEach(o=>{
+      const m=pos.find(p=>!set.has(p.id)&&p.account!==o.account&&Math.abs(p.amount+o.amount)<0.005&&Math.abs(day(p.booked_at)-day(o.booked_at))<=2*DAY);
+      if(m){set.add(o.id);set.add(m.id);}
+    });
+    pairCache={tx,set};return set;
+  }
+  /* Buchung dem Depot zuordnen (Ein- oder Auszahlung) */
+  function linkDepot(id){
+    const A=DB('assets'),d=A.find(a=>a&&!a.deleted&&a.kind==='depot');
+    if(!d)return false;
+    d.transfers=Array.from(new Set([...(d.transfers||[]),id]));SET('assets',A);return true;
+  }
   const amexConnected=()=>!!(state.amex&&state.amex.last_ok);
   const isEur=t=>(t.currency||'EUR')==='EUR';
 
@@ -4529,7 +4558,7 @@ const BF=(()=>{
   // nach dem Login einmal laden
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
-  return {load,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
+  return {load,linkDepot,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
 })();
 // ?n26=ok aus der Adresszeile entfernen
 if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
@@ -4560,12 +4589,16 @@ const AN=(()=>{
     ['Essen & Alltag',/\brewe\b|edeka|\baldi\b|\blidl\b|\bpenny\b|\bnetto\b|\bdm\b|dm-drogerie|rossmann|alnatura|kaufland|tegut|denns|restaurant|ristorante|pizzeria|\bcafe\b|café|coffee|starbucks|lieferando|wolt|uber eats|mcdonald|burger|bäckerei|baeckerei|backhaus|kiosk|supermarkt/i],
     ['Gesundheit & Sport',/classpass|urban sports|fitness|apotheke|\barzt\b|praxis|mcfit|skydive|fallschirm|decathlon/i],
     ['Shopping',/amazon|amzn|zalando|\botto\b|\bebay\b|\bikea\b|h&m|uniqlo|\bzara\b|about you/i],
-    ['Bargeld',/geldautomat|\batm\b|bargeld/i]
+    ['Bargeld',/geldautomat|\batm\b|bargeld/i],
+    ['Bankgebühren',/gebühr für|kontoführung|bank fee/i],
+    ['Krypto',/mercuryo|coinbase|kraken|binance|bitpanda/i]
   ];
-  const EXTRA=['Crew & Freelancer','Überweisungen an Personen','Sonstiges'];
+  const EXTRA=['Crew & Freelancer','Überweisungen an Personen','Ohne Empfänger','Sonstiges'];
   const ALLCATS=CATS.map(c=>c[0]).concat(EXTRA);
   const COMPANY=/\b(gmbh|ag|ug|ltd|limited|inc|llc|gbr|kg|e\.k|s\.a|sa|bv|n\.v|plc|co)\b/i;
-  const rules=()=>{const r=DBo('rules');r.cat=r.cat||{};r.fixNo=r.fixNo||{};return r;};
+  let rc={raw:null,r:null};
+  const rules=()=>{const raw=localStorage.getItem('bs_rules')||'';if(raw!==rc.raw){const r=DBo('rules');r.cat=r.cat||{};r.fixNo=r.fixNo||{};r.ok=r.ok||{};rc={raw,r};}return JSON.parse(JSON.stringify(rc.r));};
+  const R=()=>{rules();return rc.r;}; // nur lesen
   function name(t){
     let s=(t.counterparty||'').trim();
     const d=t.description||'';
@@ -4576,12 +4609,15 @@ const AN=(()=>{
   function key(t){
     return name(t).toLowerCase().replace(/\d{3,}/g,'').replace(/[^a-zäöüßø&. ]/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,3).join(' ')||'unbekannt';
   }
+  /* Überweisung ohne Empfänger und ohne Verwendungszweck – meist Depot oder eigene Konten außerhalb der App */
+  const unknown=t=>t.source==='n26'&&!(t.counterparty||'').trim()&&!(t.reference||'').trim();
   function cat(t){
-    const r=rules().cat,k=key(t);
+    const r=R().cat,k=key(t);
     if(r[k])return r[k];
     const s=[t.counterparty,t.description,t.reference].join(' ');
     for(const [c,re] of CATS)if(re.test(s))return c;
     const n=(t.counterparty||'').trim();
+    if(unknown(t))return 'Ohne Empfänger';
     if(/^[A-Za-zÄÖÜäöüß][a-zäöüß'-]+(?:\s+[A-Za-zÄÖÜäöüß][A-Za-zäöüß.'-]+){1,3}$/.test(n)&&!COMPANY.test(n))return 'Überweisungen an Personen';
     return 'Sonstiges';
   }
@@ -4611,7 +4647,7 @@ const AN=(()=>{
 
   /* ---------- Fixkosten erkennen ---------- */
   function fixed(){
-    const r=rules().fixNo,lim=new Date(now.getFullYear(),now.getMonth()-6,1);
+    const r=R().fixNo,lim=new Date(now.getFullYear(),now.getMonth()-6,1);
     const g={};
     T().filter(t=>t.amount<0&&real(t)&&dt(t)>=lim).forEach(t=>{const k=key(t);(g[k]=g[k]||[]).push(t);});
     const res=[];
@@ -4677,6 +4713,8 @@ const AN=(()=>{
     body.querySelectorAll('[data-month]').forEach(e=>e.onclick=()=>{P.m=+e.dataset.month;selCat=null;paint();});
     body.querySelectorAll('[data-cat]').forEach(e=>e.onclick=()=>{selCat=selCat===e.dataset.cat?null:e.dataset.cat;paint();});
     body.querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{const r=rules();r.cat[s.dataset.k]=s.value;SET('rules',r);if(typeof toast==='function')toast('Gemerkt: '+s.dataset.n+' → '+s.value,'success');paint();});
+    body.querySelectorAll('[data-dep]').forEach(e=>e.onclick=()=>{if(BF.linkDepot(e.dataset.dep)){if(typeof toast==='function')toast('Dem Depot zugeordnet','success');paint();}else if(typeof toast==='function')toast('Kein Depot angelegt – unter Konten hinzufügen','error');});
+    body.querySelectorAll('[data-ok]').forEach(e=>e.onclick=()=>{const r=rules();r.ok=r.ok||{};r.ok[e.dataset.ok]=true;SET('rules',r);paint();});
     body.querySelectorAll('[data-nofix]').forEach(e=>e.onclick=()=>{const r=rules();r.fixNo[e.dataset.nofix]=true;SET('rules',r);if(typeof toast==='function')toast('Nicht mehr als Fixkosten geführt','success');paint();});
   }
 
@@ -4711,7 +4749,19 @@ const AN=(()=>{
     <div class="an-grid"><section class="fcard an-wide"><div class="row"><h2>Monat für Monat</h2><div class="an-legend"><span><i style="background:var(--green)"></i>Einnahmen</span><span><i style="background:var(--orange)"></i>Ausgaben</span></div></div>${bars(y,m)}<div class="muted an-hint">Monat antippen für Details</div></section>
     <section class="fcard"><div class="row"><h2>Wofür das Geld rausgeht</h2><a href="#" class="lnk" data-go="ausgaben">Alle Kategorien</a></div><div class="an-cats">${cats.length?catRows(cats.slice(0,6),aus,cats[0][1]):'<div class="empty">Keine Ausgaben in diesem Zeitraum</div>'}</div></section>
     <section class="fcard an-fixcard" data-go="fixkosten" style="cursor:pointer"><div class="row"><h2>Fixkosten</h2><span class="lnk">Verträge</span></div><div class="an-big num">${eur(fsum,2)}<small> pro Monat</small></div><div class="muted" style="font-size:13px">${F.length} Vertr${F.length===1?'ag':'äge'} · ${eur(fsum*12)} im Jahr${avgOut?` · ${Math.round(fsum/avgOut*100)} % deiner Ausgaben`:''}</div>${F.filter(f=>f.chg>0).slice(0,2).map(f=>`<div class="an-note">${esc(f.name)} ist um ${eur(f.chg,2)} teurer geworden.</div>`).join('')}</section></div>
+    ${review(y,m)}
     <div class="muted an-foot">Nur EUR-Buchungen. Umbuchungen zwischen deinen Konten und Depot-Ein- und Auszahlungen zählen nicht. Die Amex-Abrechnung zählt als eine Ausgabe, bis Amex verbunden ist.</div>`;
+  }
+
+  function review(y,m){
+    const ok=R().ok||{};
+    const list=T().filter(t=>real(t)&&unknown(t)&&!ok[t.id]&&Math.abs(t.amount)>=100&&inPer(t,y,m)).sort((a,b)=>Math.abs(b.amount)-Math.abs(a.amount));
+    if(!list.length)return '';
+    const inn=list.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0),out=list.filter(t=>t.amount<0).reduce((s,t)=>s-t.amount,0);
+    return `<section class="fcard an-review"><div class="row"><h2>Prüfen: Buchungen ohne Empfänger</h2><span class="muted" style="font-size:13px">${list.length} · ${eur(inn)} rein · ${eur(out)} raus</span></div>
+      <div class="muted" style="font-size:13px;margin-top:4px">N26 nennt hier weder Empfänger noch Zweck. Meist sind das Käufe oder Verkäufe im Depot. Als Depot markiert zählen sie nicht mehr als Einnahme oder Ausgabe.</div>
+      ${list.slice(0,15).map(t=>`<div class="line"><div><div class="num" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}</div><div class="muted" style="font-size:12px">${dt(t).toLocaleDateString('de-DE')} · ${esc((t.account||'').replace(/^n26:.*·/,'N26 ·'))}</div></div><div class="an-rbtn"><button type="button" class="lnk" data-dep="${esc(t.id)}">Depot</button><button type="button" class="lnk an-keep" data-ok="${esc(t.id)}">Passt so</button></div></div>`).join('')}
+      ${list.length>15?`<div class="muted an-hint">und ${list.length-15} weitere</div>`:''}</section>`;
   }
 
   /* ---------- Ausgaben ---------- */
