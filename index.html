@@ -4841,6 +4841,7 @@ const AN=(()=>{
     for(const [c,re] of CATS)if(re.test(s))return c;
     const n=(t.counterparty||'').trim();
     if(isCard(t)&&/sparkasse|bco\.?del austro|bancopacifico|produbanco|^\d{8,}$/i.test(n))return 'Bargeld';
+    if(isCard(t)&&/^revolut\b/i.test(n))return 'Überweisungen an Personen'; // Kartenzahlung an ein Revolut-Konto = Geld an eine Person
     if(t.wcat){for(const [c,re] of WCAT)if(re.test(t.wcat))return c;}
     if(isCard(t)&&/^(tst\* ?|toast)/i.test(n))return 'Restaurants & Cafés';
     if(unknown(t))return 'Ohne Empfänger';
@@ -4894,7 +4895,7 @@ const AN=(()=>{
   /* ---------- Fixkosten erkennen ---------- */
   const fkey=t=>key(t).replace(/\./g,' ').replace(/\s+/g,' ').trim();
   function fixed(){
-    const r=R().fixNo,yes=R().fixYes||{},lim=new Date(now.getFullYear(),now.getMonth()-6,1),lim12=new Date(now.getFullYear()-1,now.getMonth(),1);
+    const r=R().fixNo,yes=R().fixYes||{},fn=R().fixName||{},lim=new Date(now.getFullYear(),now.getMonth()-6,1),lim12=new Date(now.getFullYear()-1,now.getMonth(),1);
     const g={};
     T().filter(t=>t.amount<0&&real(t)&&dt(t)>=(yes[fkey(t)]?lim12:lim)).forEach(t=>{const k=fkey(t);(g[k]=g[k]||[]).push(t);});
     const res=[];
@@ -4905,7 +4906,7 @@ const AN=(()=>{
       if(yes[k]){ // von dir als Fixkosten markiert: typischer Monatsbetrag = Median der Abbuchungen
         const a=list.map(t=>Math.abs(t.amount)).sort((x,y)=>x-y),lastT=list[list.length-1];
         const curM=now.getFullYear()*12+now.getMonth(),lastM=dt(lastT).getFullYear()*12+dt(lastT).getMonth();
-        res.push({key:k,name:name(lastT),cat:cat(lastT),amt:a[Math.floor(a.length/2)],chg:0,since:'',day:dt(lastT).getDate(),src:lastT.source==='wise'?'Wise':'N26',months:mk.size,paidNow:lastM===curM,manual:true});
+        res.push({key:k,name:fn[k]||name(lastT),orig:name(lastT),cat:cat(lastT),amt:a[Math.floor(a.length/2)],chg:0,since:'',day:dt(lastT).getDate(),src:lastT.source==='wise'?'Wise':'N26',months:mk.size,paidNow:lastM===curM,manual:true});
         return;
       }
       if(mk.size<3||list.length>mk.size*1.5)return;
@@ -4916,7 +4917,7 @@ const AN=(()=>{
       const curM=now.getFullYear()*12+now.getMonth(),lastM=dt(lastT).getFullYear()*12+dt(lastT).getMonth();
       if(curM-lastM>2)return; // seit über zwei Monaten nicht mehr abgebucht → beendet
       const amt=Math.abs(lastT.amount),chg=prev?amt-Math.abs(prev.amount):0;
-      res.push({key:k,name:name(lastT),cat:cat(lastT),amt,chg:Math.abs(chg)>=0.5?chg:0,since:Math.abs(chg)>=0.5?MON[dt(lastT).getMonth()]:'',day:dt(lastT).getDate(),src:lastT.source==='wise'?'Wise':lastT.source==='amex'?'Amex':'N26',months:mk.size,
+      res.push({key:k,name:fn[k]||name(lastT),orig:name(lastT),cat:cat(lastT),amt,chg:Math.abs(chg)>=0.5?chg:0,since:Math.abs(chg)>=0.5?MON[dt(lastT).getMonth()]:'',day:dt(lastT).getDate(),src:lastT.source==='wise'?'Wise':lastT.source==='amex'?'Amex':'N26',months:mk.size,
         paidNow:lastM===curM});
     });
     return res.sort((a,b)=>b.amt-a.amt);
@@ -4988,6 +4989,8 @@ const AN=(()=>{
     body.querySelectorAll('[data-rall]').forEach(e=>e.onclick=()=>{revAll=!revAll;paint();});
     if(tab==='cashflow')bindBars();
     body.querySelectorAll('[data-fixadd]').forEach(e=>e.onchange=()=>{if(!e.value)return;const r=rules();r.fixYes=r.fixYes||{};r.fixYes[e.value]=true;delete r.fixNo[e.value];SET('rules',r);if(typeof toast==='function')toast('Als Fixkosten geführt','success');paint();});
+    body.querySelectorAll('[data-fixren]').forEach(e=>e.onclick=ev=>{ev.preventDefault();const v=prompt('Eigener Name für diesen Vertrag (leer lassen = Name aus der Bank):',e.dataset.cur);if(v==null)return;
+      const r=rules();r.fixName=r.fixName||{};const n=v.trim().slice(0,60);if(n)r.fixName[e.dataset.fixren]=n;else delete r.fixName[e.dataset.fixren];SET('rules',r);if(typeof toast==='function')toast(n?'Umbenannt in '+n:'Bankname wiederhergestellt','success');paint();});
     body.querySelectorAll('[data-nofix]').forEach(e=>e.onclick=()=>{const r=rules();r.fixNo[e.dataset.nofix]=true;if(r.fixYes)delete r.fixYes[e.dataset.nofix];SET('rules',r);if(typeof toast==='function')toast('Nicht mehr als Fixkosten geführt','success');paint();});
   }
 
@@ -5220,7 +5223,7 @@ const AN=(()=>{
     const due=F.filter(f=>!f.paidNow&&f.day>now.getDate()).sort((a,b)=>a.day-b.day);
     const rows=Object.entries(groups).sort((a,b)=>b[1].reduce((s,f)=>s+f.amt,0)-a[1].reduce((s,f)=>s+f.amt,0)).map(([c,l])=>
       `<div class="an-fgroup"><div class="row"><span class="lbl">${esc(c)}</span><b class="num">${eur(l.reduce((s,f)=>s+f.amt,0),2)}</b></div>${l.map(f=>
-        `<div class="line"><div><div style="font-weight:600">${esc(f.name)}${f.chg?` <em class="${f.chg>0?'neg':'pos'}">${f.chg>0?'+':'−'} ${eur(Math.abs(f.chg),2)} seit ${f.since}</em>`:''}${f.manual?' <span class="tag">von dir</span>':f.months===3?' <span class="tag">neu erkannt</span>':''}</div><div class="muted" style="font-size:12px">monatlich · zuletzt am ${f.day}. · ${f.src} · <a href="#" class="an-nofix" data-nofix="${esc(f.key)}">keine Fixkosten</a></div></div><span class="num" style="font-weight:600">${eur(f.amt,2)}</span></div>`).join('')}</div>`).join('');
+        `<div class="line"><div><div style="font-weight:600">${esc(f.name)}${f.chg?` <em class="${f.chg>0?'neg':'pos'}">${f.chg>0?'+':'−'} ${eur(Math.abs(f.chg),2)} seit ${f.since}</em>`:''}${f.manual?' <span class="tag">von dir</span>':f.months===3?' <span class="tag">neu erkannt</span>':''}</div><div class="muted" style="font-size:12px">${f.name!==f.orig?esc(f.orig)+' · ':''}monatlich · zuletzt am ${f.day}. · ${f.src} · <a href="#" class="an-nofix" data-fixren="${esc(f.key)}" data-cur="${esc(f.name)}">umbenennen</a> · <a href="#" class="an-nofix" data-nofix="${esc(f.key)}">keine Fixkosten</a></div></div><span class="num" style="font-weight:600">${eur(f.amt,2)}</span></div>`).join('')}</div>`).join('');
     return `<div class="an-grid"><section class="fcard an-wide2"><div class="lbl">Verträge</div>${rows||'<div class="empty">Noch keine wiederkehrenden Abbuchungen erkannt. Dafür braucht es mindestens drei Monate Bankdaten.</div>'}
       ${(()=>{const inF=new Set(F.map(f=>f.key)),c={};T().filter(t=>t.amount<0&&real(t)&&dt(t)>=new Date(now.getFullYear()-1,now.getMonth(),1)).forEach(t=>{const k=fkey(t);if(inF.has(k))return;(c[k]=c[k]||{n:name(t),l:[]}).l.push(Math.abs(t.amount));});
         const opts=Object.entries(c).filter(([k,v])=>v.l.length>=2).sort((a,b)=>b[1].l.length-a[1].l.length).slice(0,60);
