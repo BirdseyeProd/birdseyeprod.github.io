@@ -986,18 +986,57 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
 <body>
 <aside class="sidebar">
   <div class="sidebar-logo"><img id="sidebar-logo-img" src="" alt=""><span>Birdseye</span></div>
-  <span class="nav-section">Overview</span>
-  <div class="nav-item active" onclick="showView('dashboard')"><span class="nav-icon">◎</span>Dashboard</div>
-  <div class="nav-item" onclick="showView('analytics')"><span class="nav-icon">◉</span>Analytics</div>
-  <span class="nav-section">Documents</span>
-  <div class="nav-item" onclick="showView('invoices')"><span class="nav-icon">▤</span>Invoices</div>
-  <div class="nav-item" onclick="showView('estimates')"><span class="nav-icon">◱</span>Estimates</div>
-  <span class="nav-section">Data</span>
-  <div class="nav-item" onclick="showView('clients')"><span class="nav-icon">⊙</span>Clients</div>
-  <div class="nav-item" onclick="showView('settings')" style="margin-top:auto"><span class="nav-icon">◈</span>Settings</div>
+  <div class="nav-item active" data-nav="home" onclick="showView('home')"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span>Übersicht</div>
+  <div class="nav-item" data-nav="analytics" onclick="showView('analytics')"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Analytics</div>
+  <div class="nav-item" data-nav="konten" onclick="showView('konten')"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></span>Konten</div>
+  <div class="nav-item" data-nav="rechnungen" onclick="showView('rechnungen')"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg></span>Rechnungen</div>
+  <div class="nav-item nav-settings" data-nav="settings" onclick="showView('settings')" style="margin-top:auto"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span>Einstellungen</div>
 </aside>
 <main class="main">
-  <div class="view active" id="view-dashboard">
+  <div class="rech-tabs" id="rech-tabs" role="tablist" aria-label="Rechnungen">
+    <button type="button" data-v="dashboard" onclick="showView('dashboard')">Dashboard</button>
+    <button type="button" data-v="invoices" onclick="showView('invoices')">Invoices</button>
+    <button type="button" data-v="estimates" onclick="showView('estimates')">Estimates</button>
+    <button type="button" data-v="clients" onclick="showView('clients')">Clients</button>
+  </div>
+  <div class="view active fin" id="view-home">
+    <div class="home-head">
+      <h1 style="margin:0;line-height:0"><img class="home-logo" id="home-logo" alt="Birdseye – Übersicht"></h1>
+      <div class="home-sync" id="home-sync"><i></i><span>Lade Konten…</span></div>
+      <button type="button" class="home-gear" aria-label="Einstellungen" onclick="showView('settings')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+    </div>
+    <section class="fcard nw-card">
+      <div class="nw-left">
+        <div class="lbl">Nettovermögen</div>
+        <div class="nw-val num" id="nw-val">–</div>
+        <div class="nw-delta" id="nw-delta"></div>
+        <div class="nw-split"><div>Vermögen<b class="num" id="nw-assets">–</b></div><div>Schulden<b class="num" id="nw-debts">–</b></div></div>
+      </div>
+      <div class="nw-right">
+        <div class="nw-range" id="nw-range">
+          <button type="button" data-r="30">1M</button><button type="button" data-r="182" class="active">6M</button><button type="button" data-r="365">1J</button>
+        </div>
+        <svg class="nw-chart" id="nw-chart" viewBox="0 0 560 140" preserveAspectRatio="none" role="img" aria-label="Verlauf des Nettovermögens"></svg>
+      </div>
+    </section>
+    <div class="home-grid">
+      <section class="fcard" id="home-where"><div class="row"><h2>Wo dein Geld liegt</h2><button type="button" class="lnk" onclick="showView('konten')">Alle Konten</button></div><div id="where-body"></div></section>
+      <div class="home-side">
+        <section class="fcard"><div class="row"><h2 id="mon-title">Dieser Monat</h2><span class="muted" style="font-size:12px">ohne Umbuchungen</span></div>
+          <div class="mtiles"><div class="finset"><small>Einnahmen</small><b class="num pos" id="mon-in">–</b></div><div class="finset"><small>Ausgaben</small><b class="num" id="mon-out">–</b></div><div class="finset"><small>Bilanz</small><b class="num" id="mon-net">–</b></div></div>
+        </section>
+        <section class="fcard"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Zum Rechnungsportal</button></div><div id="home-open"></div></section>
+      </div>
+    </div>
+  </div>
+  <div class="view fin" id="view-konten">
+    <div class="page-header"><div><div class="page-title">Vermögen</div><div class="page-heading">Konten</div></div></div>
+    <div class="kgrid">
+      <div class="klist" id="k-list"></div>
+      <section class="fcard kdetail" id="k-detail"></section>
+    </div>
+  </div>
+  <div class="view" id="view-dashboard">
     <div class="page-header"><div><div class="page-title">Overview</div><div class="page-heading" id="dash-year-heading">2026</div></div><div class="year-tabs" id="year-tabs"></div></div>
     <div class="bento">
       <div class="card"><div class="card-label">Total Invoiced</div><div class="card-value" id="dash-total">€ 0</div><div class="card-sub" id="dash-count">0 invoices</div></div>
@@ -1037,6 +1076,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
   </div>
   <div class="view" id="view-settings">
     <div class="page-header"><div><div class="page-title">Configuration</div><div class="page-heading">Settings</div></div><button class="btn btn-primary" onclick="saveSettings()">Save Settings</button></div>
+    <div class="settings-section fin"><div class="settings-section-title">Verbindungen</div><div class="conn" id="conn-body"></div></div>
     <div class="settings-section"><div class="settings-section-title">Your Company</div>
       <div class="form-row"><div class="form-group"><label>Company Name</label><input id="s-company"></div><div class="form-group"><label>Your Name</label><input id="s-name"></div></div>
       <div class="form-row single"><div class="form-group"><label>Address Line 1</label><input id="s-addr1"></div></div>
@@ -3599,7 +3639,7 @@ const md=document.getElementById('modal-doc');if(md&&window.MutationObserver){le
 const BSync=(()=>{
 const SB_URL='https://kmfzknpvdkzhqbotivmp.supabase.co';
 const SB_KEY='sb_publishable_qs2fE9uBspHKJ5req8lbaA_w1QImR3u';
-const ARR=['docs','clients'],OBJ=['settings','geo','ac'],ALL=[...ARR,...OBJ];
+const ARR=['docs','clients','assets'],OBJ=['settings','geo','ac'],ALL=[...ARR,...OBJ];
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){localStorage.setItem(k,JSON.stringify(v));},del(k){localStorage.removeItem(k);}};
 const lsKey=c=>c==='ac'?'bs_ac':'bs_'+c;
 const rk=(c,i)=>c+':'+i;
@@ -3638,7 +3678,7 @@ async function fetchSince(since){
     const {data,error}=await q;if(error)throw error;rows.push(...data);if(data.length<step)break;from+=step;}
   return rows;
 }
-const SYNC_V=2;
+const SYNC_V=3;
 async function pull(){
   if(!live||!navigator.onLine)return;
   if(LS.get('bs_sync_v',0)!==SYNC_V){LS.del('bs_pull_at');LS.set('bs_sync_v',SYNC_V);}
@@ -3826,7 +3866,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 function pvFit(){document.documentElement.style.setProperty('--pv-zoom',Math.min(1,Math.max(.2,(window.innerWidth-28)/794)).toFixed(4));}
 pvFit();window.addEventListener('resize',pvFit);window.addEventListener('orientationchange',()=>setTimeout(pvFit,200));
 if(typeof window.html2canvas==='function'){const h2c=window.html2canvas;window.html2canvas=function(){document.body.classList.add('pdf-render');const p=h2c.apply(this,arguments);const done=()=>document.body.classList.remove('pdf-render');Promise.resolve(p).then(done,done);return p;};}
-return{changed,flush,pull,logout,exportBackup,importBackup,get user(){return user;}};
+return{changed,flush,pull,logout,exportBackup,importBackup,get user(){return user;},get sb(){return sb;}};
 })();
 
 </script>
@@ -4016,6 +4056,398 @@ document.addEventListener('mousedown',e=>{
   saveAC();toast('Vorschlag entfernt');
   const inputId=dd.id.replace(/^ac-/,'');showLineAC(inputId,cat);
 },true);
+
+</script>
+<style>
+/* ===== Birdseye Finanzen: Navigation, Übersicht, Konten, Verbindungen (Etappe 1) ===== */
+.nav-item .nav-icon svg{width:17px;height:17px;display:block;margin:auto}
+.rech-tabs{display:none;gap:4px;padding:5px;margin:28px 34px 0;align-self:flex-start;width:max-content;max-width:calc(100% - 68px);overflow-x:auto;background:var(--bg);border-radius:14px;box-shadow:var(--sh-in-sm)}
+.rech-tabs.on{display:flex}
+.rech-tabs button{border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--muted);padding:8px 16px;border-radius:10px;cursor:pointer;white-space:nowrap;transition:all .2s var(--ease)}
+.rech-tabs button.active{color:var(--orange);background:var(--bg);box-shadow:var(--sh-out-sm)}
+.rech-tabs.on+.view.active,.rech-tabs.on~.view.active{padding-top:22px}
+.fin{color:var(--text)}
+.fin .num{font-variant-numeric:tabular-nums}
+.fin .fcard{background:var(--bg);border-radius:var(--r);box-shadow:var(--sh-out);padding:22px 24px}
+.fin .finset{background:var(--bg);border-radius:12px;box-shadow:var(--sh-in-sm)}
+.fin .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.fin .tag{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--seg);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.fin .pos{color:var(--green)}.fin .neg{color:var(--red)}
+.fin .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fin .line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.fin .line:last-child{border-bottom:0}
+.fin .muted{color:var(--muted)}
+.fin h2{margin:0;font-size:15px;font-weight:600}
+.fin .lnk{font-size:13px;font-weight:600;color:var(--orange);cursor:pointer;background:none;border:0;font-family:inherit;padding:0}
+.home-head{display:flex;align-items:center;justify-content:flex-start;gap:12px;margin-bottom:22px;min-height:34px}
+.home-logo{height:28px;width:auto;display:none;filter:brightness(0) opacity(.82)}
+body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
+.home-sync{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.home-sync i{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block}
+.home-sync i.warn{background:var(--orange)}
+.home-gear{display:none;width:44px;height:44px;border-radius:14px;border:0;background:var(--bg);box-shadow:var(--sh-out-sm);color:var(--muted);align-items:center;justify-content:center;cursor:pointer}
+.nw-card{display:flex;gap:32px;align-items:stretch;margin-bottom:24px}
+.nw-left{width:330px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+.nw-val{font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.nw-delta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.nw-split{display:flex;gap:24px;margin-top:16px;font-size:13px;color:var(--muted)}
+.nw-split b{display:block;font-size:17px;font-weight:600;color:var(--text)}
+.nw-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.nw-range{display:flex;justify-content:flex-end;gap:6px}
+.nw-range button{border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:5px 10px;border-radius:10px;cursor:pointer}
+.nw-range button.active{color:var(--orange);background:var(--bg);box-shadow:var(--sh-in-sm)}
+.nw-chart{width:100%;height:140px;display:block}
+.home-grid{display:flex;gap:24px;align-items:flex-start}
+.home-grid>.fcard{flex:1.4;min-width:0}
+.home-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:24px}
+.mtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.mtiles>div{padding:12px 14px}
+.mtiles small{display:block;font-size:12px;color:var(--muted)}
+.mtiles b{font-size:18px;font-weight:700}
+.grp{margin-top:12px}
+.fin .empty{font-size:13px;color:var(--muted);padding:8px 0}
+.kgrid{display:flex;gap:24px;align-items:flex-start}
+.klist{width:400px;flex-shrink:0;display:flex;flex-direction:column;gap:10px}
+.kitem{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 16px;border-radius:14px;background:var(--bg);box-shadow:var(--sh-out-sm);cursor:pointer;border:0;font:inherit;color:inherit;text-align:left;width:100%}
+.kitem.sel{box-shadow:var(--sh-in-sm)}
+.kitem .t{font-size:14px;font-weight:600}
+.kitem .s{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.kitem .v{font-size:15px;font-weight:700;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--green)}
+.dot.off{background:var(--bar-idle)}
+.kdetail{flex:1;min-width:0}
+.ktiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.ktiles>div{padding:12px 14px}
+.ktiles small{display:block;font-size:12px;color:var(--muted)}
+.ktiles b{font-size:18px;font-weight:700}
+.kform{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.kform select,.kform input{font:inherit;font-size:14px;padding:10px 12px;border-radius:12px;border:0;background:var(--bg);box-shadow:var(--sh-in-sm);color:var(--text);min-width:0}
+.kform input[type=text]{flex:1 1 180px}
+.kform input[type=number]{width:140px}
+.conn{display:flex;flex-direction:column;gap:14px;margin-bottom:8px}
+.conn .fcard{padding:18px 20px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:20px;padding:5px 11px;white-space:nowrap}
+.pill.ok{color:var(--green);background:var(--paid-tint)}
+.pill.off{color:var(--muted);background:var(--seg)}
+.pill.err{color:var(--red);background:var(--open-tint)}
+.ctiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.ctiles>div{padding:10px 12px}
+.ctiles small{display:block;font-size:11px;color:var(--muted)}
+.ctiles b{font-size:14px;font-weight:600}
+@media (max-width:760px){
+  .nav-item.nav-settings{display:none!important}
+  .rech-tabs{margin:18px 16px 0;max-width:calc(100% - 32px)}
+  .home-logo{display:block}
+  .home-gear{display:inline-flex;margin-left:auto}
+  .home-sync{display:none}
+  .home-head{margin-bottom:16px;padding-right:96px;min-height:44px}
+  .nw-card{flex-direction:column;gap:10px}
+  .nw-left{width:auto}
+  .nw-val{font-size:36px}
+  .nw-range{justify-content:space-between;order:2}
+  .nw-chart{height:96px}
+  .home-grid,.kgrid{flex-direction:column;gap:18px}
+  .home-side{gap:18px;width:100%}
+  .home-grid>.fcard{width:100%;box-sizing:border-box}
+  .home-side{order:-1}
+  .mtiles{gap:8px}.mtiles>div{padding:10px}.mtiles b{font-size:14px}
+  .klist{width:100%}
+  .ctiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fin .fcard{padding:18px}
+}
+</style>
+<script>
+/* ===== Birdseye Finanzen (Etappe 1): Navigation, Übersicht, Konten, Verbindungen =====
+   Bankdaten kommen nur lesend aus Supabase (bank_state, bank_tx; RLS: nur du + 2FA).
+   Manuelle Werte (Depot, Sachwerte, Schulden) liegen in der synchronisierten Sammlung "assets". */
+const REV=['dashboard','invoices','estimates','clients'];
+let lastRech='dashboard';
+currentView='home';
+function showView(v){
+  if(v==='rechnungen')v=lastRech;
+  if(REV.includes(v))lastRech=v;
+  const el=document.getElementById('view-'+v);if(!el)return;
+  document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+  const nk=REV.includes(v)?'rechnungen':v;
+  document.querySelectorAll('.nav-item').forEach(e=>e.classList.toggle('active',e.dataset.nav===nk));
+  const rt=document.getElementById('rech-tabs');
+  if(rt){rt.classList.toggle('on',REV.includes(v));rt.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.v===v));}
+  currentView=v;
+  if(v==='home')BF.renderHome();
+  if(v==='konten')BF.renderKonten();
+  if(v==='dashboard')renderDash();
+  if(v==='analytics')renderAnalytics();
+  if(v==='invoices')renderInvoices();
+  if(v==='estimates')renderEstimates();
+  if(v==='clients')renderClients();
+  if(v==='settings'){loadSettings();BF.renderConn();}
+  if(window.scrollTo)window.scrollTo(0,0);
+}
+
+const BF=(()=>{
+  const eur=(n,dec)=>new Intl.NumberFormat('de-DE',{minimumFractionDigits:dec??0,maximumFractionDigits:dec??0}).format(n||0)+' €';
+  const signEur=n=>(n<0?'− ':'+ ')+eur(Math.abs(n));
+  const day=s=>new Date(s).getTime();
+  const DAY=86400000;
+  let state={},tx=[],loadedAt=0,loading=null,range=182,selAcc=null;
+
+  /* ---------- Laden ---------- */
+  async function load(force){
+    const sb=BSync.sb;
+    if(!sb||!BSync.user)return false;
+    if(!force&&loadedAt&&Date.now()-loadedAt<5*60000)return true;
+    if(loading)return loading;
+    loading=(async()=>{
+      try{
+        const {data:st,error:e1}=await sb.from('bank_state').select('key,value');
+        if(e1)throw e1;
+        const s={};(st||[]).forEach(r=>s[r.key]=r.value||{});
+        const since=new Date(Date.now()-400*DAY).toISOString();
+        const rows=[];
+        for(let from=0;;from+=1000){
+          const {data,error}=await sb.from('bank_tx').select('source,account,booked_at,amount,currency,counterparty,reference,description,kind,match,doc_id').gte('booked_at',since).order('booked_at',{ascending:false}).range(from,from+999);
+          if(error)throw error;
+          rows.push(...data);if(data.length<1000)break;
+        }
+        state=s;tx=rows.map(r=>({...r,amount:Number(r.amount)}));loadedAt=Date.now();
+        return true;
+      }catch(e){console.warn('Bankdaten',e);return false;}
+      finally{loading=null;}
+    })();
+    return loading;
+  }
+
+  /* ---------- Regeln ---------- */
+  const OWN=/saggau|birdseye|wise payments|transferwise/i;
+  function internal(t){
+    const k=(t.kind||'').toUpperCase();
+    if(k==='CONVERSION'||k==='MONEY_ADDED')return true;
+    if(/^(converted|moved)\b/i.test(t.description||''))return true;
+    if(/gesendet mit n26|sent from n26/i.test(t.reference||''))return true;
+    if(OWN.test(t.counterparty||''))return true;
+    if(amexConnected()&&/american express|amex/i.test(t.counterparty||''))return true; // Kartenabrechnung zählt dann nicht doppelt
+    return false;
+  }
+  const amexConnected=()=>!!(state.amex&&state.amex.last_ok);
+  const isEur=t=>(t.currency||'EUR')==='EUR';
+
+  /* ---------- Kennzahlen ---------- */
+  function assets(){return (DB('assets')||[]).filter(a=>a&&!a.deleted);}
+  function bankParts(){
+    const parts=[];
+    const w=state.wise||{};
+    if(w.balances&&w.balances.EUR)parts.push({key:'wise',name:'Wise · Birdseye LLC',sub:'Business · EUR, USD, GBP',value:Number(w.balances.EUR.amount)||0,ok:!!w.last_ok,at:w.last_ok,src:'wise'});
+    else if(w.last_ok)parts.push({key:'wise',name:'Wise · Birdseye LLC',sub:'Kontostand folgt beim nächsten Abruf',value:0,ok:true,at:w.last_ok,src:'wise'});
+    const n=state.n26||{};
+    if(n.session_id){
+      const b=n.balances||{};let sum=0,cnt=0;
+      Object.values(b).forEach(x=>{if(x&&isFinite(x.amount)){sum+=Number(x.amount);cnt++;}});
+      parts.push({key:'n26',name:'N26',sub:(n.accounts||[]).length+' Konten · Hauptkonto und Spaces',value:sum,ok:!!n.last_ok,at:n.last_ok,src:'n26'});
+    }
+    return parts;
+  }
+  function openInvoices(){return DB('docs').filter(d=>d.type!=='estimate'&&d.status==='open'&&Number(d.total)>0);}
+  function totals(){
+    const banks=bankParts().reduce((s,p)=>s+p.value,0);
+    const A=assets();
+    const depot=A.filter(a=>a.kind==='depot').reduce((s,a)=>s+(Number(a.value)||0),0);
+    const things=A.filter(a=>a.kind==='sachwert').reduce((s,a)=>s+(Number(a.value)||0),0);
+    const debts=A.filter(a=>a.kind==='schuld').reduce((s,a)=>s+(Number(a.value)||0),0);
+    const recv=openInvoices().reduce((s,d)=>s+Number(d.total||0),0);
+    const gross=banks+depot+things+recv;
+    return {banks,depot,things,debts,recv,gross,net:gross-debts};
+  }
+  /* Verlauf: Kontostände rückwärts aus den Buchungen, offene Rechnungen je Stichtag, manuelle Werte konstant */
+  function netAt(ts,T){
+    const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')).reduce((s,t)=>s+t.amount,0);
+    const banks=T.banks-later;
+    const recv=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0&&d.date&&day(d.date)<=ts&&(d.status==='open'||(d.status==='paid'&&d.paidDate&&day(d.paidDate)>ts))).reduce((s,d)=>s+Number(d.total||0),0);
+    return banks+recv+T.depot+T.things-T.debts;
+  }
+  function month(){
+    const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+    const inM=tx.filter(t=>{const d=new Date(t.booked_at);return d.getFullYear()===y&&d.getMonth()===m&&isEur(t)&&!internal(t);});
+    const ein=inM.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0);
+    const aus=-inM.filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0);
+    return {name:now.toLocaleDateString('de-DE',{month:'long'}),ein,aus,net:ein-aus};
+  }
+  function ago(iso){
+    if(!iso)return'noch nie';
+    const m=Math.round((Date.now()-day(iso))/60000);
+    if(m<1)return'gerade eben';if(m<60)return'vor '+m+' Min.';
+    const h=Math.round(m/60);if(h<24)return'vor '+h+' Std.';
+    return new Date(iso).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
+  }
+
+  /* ---------- Übersicht ---------- */
+  async function renderHome(){
+    const logo=document.getElementById('home-logo');
+    if(logo&&!logo.src&&typeof LOGO!=='undefined')logo.src='data:image/png;base64,'+LOGO;
+    paintHome();
+    if(await load())paintHome();
+  }
+  function paintHome(){
+    const T=totals();
+    const $=id=>document.getElementById(id);
+    if(!$('nw-val'))return;
+    $('nw-val').textContent=eur(T.net);
+    $('nw-assets').textContent=eur(T.gross);
+    $('nw-debts').textContent=T.debts?'− '+eur(T.debts):'0 €';
+    $('nw-debts').className='num'+(T.debts?' neg':'');
+    // Veränderung 30 Tage
+    if(tx.length){
+      const d30=T.net-netAt(Date.now()-30*DAY,T);
+      const base=T.net-d30;
+      const pct=base?d30/Math.abs(base)*100:0;
+      $('nw-delta').innerHTML=`<span class="num ${d30>=0?'pos':'neg'}" style="font-weight:600">${signEur(d30)} (${(pct>=0?'+':'−')+Math.abs(pct).toLocaleString('de-DE',{maximumFractionDigits:1})} %)</span><span class="muted">seit 30 Tagen</span>`;
+    }else $('nw-delta').innerHTML='<span class="muted">Verlauf erscheint, sobald Kontodaten geladen sind</span>';
+    chart(T);
+    // Sync-Zeile
+    const w=state.wise||{},n=state.n26||{};
+    const err=w.last_error||n.last_error;
+    const parts=[];if(w.last_ok)parts.push('Wise '+ago(w.last_ok));if(n.last_ok)parts.push('N26 '+ago(n.last_ok));
+    $('home-sync').innerHTML=`<i class="${err?'warn':''}"></i><span>${err?'Abruf-Problem – siehe Einstellungen':(parts.length?'Synchron · '+parts.join(' · '):'Konten werden geladen…')}</span>`;
+    // Wo dein Geld liegt
+    const banks=bankParts(),A=assets();
+    const L=(name,sub,val,cls)=>`<div class="line"><span>${esc(name)}${sub?` <span class="muted" style="font-size:12px">${esc(sub)}</span>`:''}</span><span class="num ${cls||''}" style="font-weight:600">${val}</span></div>`;
+    let h='';
+    h+=`<div class="grp"><div class="lbl">Konten</div>`+(banks.length?banks.map(b=>L(b.name,'',eur(b.value,2))).join(''):'<div class="empty">Noch keine Bank verbunden</div>')+'</div>';
+    const dep=A.filter(a=>a.kind==='depot');
+    h+=`<div class="grp"><div class="lbl">Investments</div>`+(dep.length?dep.map(a=>L(a.name,a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'',eur(a.value,2))).join(''):'<div class="empty">Noch kein Depot erfasst</div>')+'</div>';
+    const oi=openInvoices(),th=A.filter(a=>a.kind==='sachwert');
+    h+=`<div class="grp"><div class="lbl">Forderungen &amp; Sachwerte</div>`+L('Offene Rechnungen',oi.length+' Stück',eur(T.recv,2))+th.map(a=>L(a.name,'',eur(a.value,2))).join('')+'</div>';
+    const dbt=A.filter(a=>a.kind==='schuld');
+    h+=`<div class="grp"><div class="lbl">Schulden</div>`+(dbt.length?dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg')).join(''):L('Amex Kreditkarte','noch nicht verbunden','–'))+'</div>';
+    $('where-body').innerHTML=h;
+    // Monat
+    const M=month();
+    $('mon-title').textContent=M.name.charAt(0).toUpperCase()+M.name.slice(1);
+    $('mon-in').textContent=eur(M.ein);$('mon-out').textContent=eur(M.aus);
+    $('mon-net').textContent=signEur(M.net);$('mon-net').className='num '+(M.net>=0?'pos':'neg');
+    // Offene Rechnungen
+    const list=oi.slice().sort((a,b)=>day(b.date||0)-day(a.date||0));
+    $('home-open').innerHTML=list.length?list.map(d=>{const age=d.date?Math.floor((Date.now()-day(d.date))/DAY):0;return `<div class="line" style="cursor:pointer" onclick="editDoc('${d.id}')"><span>${esc(d.number||'')} · ${esc(d.clientName||'')}${age>60?` <span class="neg" style="font-size:12px;font-weight:600">seit ${age} Tagen</span>`:''}</span><span class="num">${eur(d.total,2)}</span></div>`;}).join(''):'<div class="empty">Alles bezahlt.</div>';
+  }
+  function chart(T){
+    const svg=document.getElementById('nw-chart');if(!svg)return;
+    document.querySelectorAll('#nw-range button').forEach(b=>b.classList.toggle('active',+b.dataset.r===range));
+    if(!tx.length){svg.innerHTML='';return;}
+    const N=60,now=Date.now(),pts=[];
+    const eod=t=>{const d=new Date(t);d.setHours(23,59,59,999);return Math.min(d.getTime(),now);};
+    for(let i=0;i<=N;i++){const ts=eod(now-range*DAY+i*range*DAY/N);pts.push(netAt(ts,T));}
+    const mn=Math.min(...pts),mx=Math.max(...pts),span=(mx-mn)||1;
+    const X=i=>i/N*560,Y=v=>12+(1-(v-mn)/span)*104;
+    let d=`M0 ${Y(pts[0]).toFixed(1)}`;pts.forEach((v,i)=>{if(i)d+=` L${X(i).toFixed(1)} ${Y(v).toFixed(1)}`;});
+    const fill=d+` L560 140 L0 140Z`;
+    svg.innerHTML=`<defs><linearGradient id="nwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8673C" stop-opacity=".22"/><stop offset="1" stop-color="#E8673C" stop-opacity="0"/></linearGradient></defs><path d="${fill}" fill="url(#nwg)"/><path d="${d}" fill="none" stroke="#E8673C" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+  }
+  document.addEventListener('click',e=>{const b=e.target.closest('#nw-range button');if(!b)return;range=+b.dataset.r;chart(totals());});
+
+  /* ---------- Konten ---------- */
+  async function renderKonten(){paintKonten();if(await load())paintKonten();}
+  function paintKonten(){
+    const list=document.getElementById('k-list');if(!list)return;
+    const banks=bankParts(),A=assets(),n=state.n26||{};
+    const item=(id,t,s,v,dot,neg)=>`<button type="button" class="kitem${selAcc===id?' sel':''}" data-k="${esc(id)}"><div><div class="t">${esc(t)}</div><div class="s">${dot?`<span class="dot${dot==='off'?' off':''}"></span>`:''}${esc(s)}</div></div><span class="v num${neg?' neg':''}">${v}</span></button>`;
+    let h='<div class="lbl">Bankkonten</div>';
+    h+=banks.map(b=>item(b.key,b.name,(b.ok?'synchron '+ago(b.at):'Fehler'),eur(b.value,2),b.ok?'on':'off')).join('')||'<div class="empty">Noch keine Bank verbunden</div>';
+    const grp=(kind,title)=>{const xs=A.filter(a=>a.kind===kind);return `<div class="lbl" style="margin-top:8px">${title}</div>`+(xs.length?xs.map(a=>item('a:'+a.id,a.name,'manuell · '+(a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE'):''),(kind==='schuld'?'− ':'')+eur(a.value,2),null,kind==='schuld')).join(''):`<div class="empty">Noch nichts erfasst</div>`);};
+    h+=grp('depot','Investments')+grp('sachwert','Sachwerte')+grp('schuld','Schulden');
+    list.innerHTML=h;
+    if(!selAcc)selAcc=banks[0]?banks[0].key:(A[0]?'a:'+A[0].id:null);
+    paintDetail();
+  }
+  document.addEventListener('click',e=>{const b=e.target.closest('.kitem');if(!b)return;selAcc=b.dataset.k;paintKonten();});
+  function paintDetail(){
+    const el=document.getElementById('k-detail');if(!el)return;
+    const A=assets();
+    let h='';
+    if(selAcc==='wise'||selAcc==='n26'){
+      const st=state[selAcc]||{};
+      const mine=tx.filter(t=>t.source===selAcc);
+      const ein=mine.filter(t=>t.amount>0&&isEur(t)&&!internal(t)&&day(t.booked_at)>=new Date(new Date().getFullYear(),0,1).getTime()).reduce((s,t)=>s+t.amount,0);
+      const tiles=selAcc==='wise'
+        ? Object.values(st.balances||{}).map(b=>`<div class="finset"><small class="muted">${esc(b.currency)}</small><b class="num">${new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}).format(b.amount)} ${b.currency==='EUR'?'€':b.currency==='USD'?'$':b.currency==='GBP'?'£':esc(b.currency)}</b></div>`).join('')
+        : (st.accounts||[]).map(a=>({a,b:(st.balances||{})[a.uid]})).filter(x=>x.b&&x.b.amount).map(x=>`<div class="finset"><small class="muted">${esc(x.a.label.replace(/^n26:/,'').replace('Laurens Georg Saggau','Konto'))}</small><b class="num">${eur(x.b.amount,2)}</b></div>`).join('');
+      const last=mine.slice(0,8).map(t=>`<div class="line"><div><div style="font-weight:600">${esc(t.counterparty||t.description||'Buchung')}</div><div class="muted" style="font-size:12px">${new Date(t.booked_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}${internal(t)?' · Umbuchung':''}${t.match==='auto'?' · <span class="pos" style="font-weight:600">Rechnung bezahlt ✓</span>':''}</div></div><span class="num ${t.amount>0?'pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}</span></div>`).join('');
+      h=`<div class="row"><div><h2 style="font-size:18px">${selAcc==='wise'?'Wise · Birdseye Productions LLC':'N26'}</h2><div class="muted" style="font-size:13px;margin-top:2px">nur Lesezugriff · ${selAcc==='wise'?'alle 15 Min. abgerufen':'2× täglich abgerufen'} · zuletzt ${ago(st.last_ok)}</div></div><button type="button" class="lnk" onclick="showView('settings')">Verbindung</button></div>
+        <div class="ktiles">${tiles||'<div class="muted">Kontostand folgt beim nächsten Abruf</div>'}</div>
+        <div class="muted" style="font-size:13px">Eingänge ${new Date().getFullYear()} ohne Umbuchungen<div class="num pos" style="font-size:17px;font-weight:700">${eur(ein)}</div></div>
+        <h2 style="margin-top:18px">Letzte Buchungen</h2>${last||'<div class="empty">Keine Buchungen</div>'}`;
+    }else if(selAcc&&selAcc.startsWith('a:')){
+      const a=A.find(x=>'a:'+x.id===selAcc);
+      if(a){
+        const pos=Array.isArray(a.positions)?a.positions:[];
+        h=`<div class="row"><div><h2 style="font-size:18px">${esc(a.name)}</h2><div class="muted" style="font-size:13px;margin-top:2px">manuell gepflegt${a.at?' · Stand '+new Date(a.at).toLocaleDateString('de-DE'):''}</div></div><button type="button" class="lnk" onclick="BF.delAsset('${a.id}')">Entfernen</button></div>
+          <div class="ktiles"><div class="finset"><small class="muted">Wert</small><b class="num">${eur(a.value,2)}</b></div></div>
+          ${pos.length?'<h2 style="margin-top:6px">Positionen</h2>'+pos.map(p=>`<div class="line"><span>${esc(p.name)}</span><span class="num" style="font-weight:600">${eur(p.value,2)}</span></div>`).join(''):''}
+          <h2 style="margin-top:18px">Wert aktualisieren</h2>
+          <form class="kform" onsubmit="event.preventDefault();BF.updAsset('${a.id}',this.v.value)"><label class="muted" for="kv-${a.id}" style="align-self:center;font-size:13px">Neuer Wert in €</label><input id="kv-${a.id}" name="v" type="number" step="0.01" inputmode="decimal" value="${Number(a.value)||0}"><button class="btn btn-primary btn-sm" type="submit">Speichern</button></form>`;
+      }
+    }
+    h+=`<h2 style="margin-top:22px">Manuellen Wert hinzufügen</h2>
+      <form class="kform" onsubmit="event.preventDefault();BF.addAsset(this)">
+        <label class="sr" for="ka-kind" style="position:absolute;left:-9999px">Art</label>
+        <select id="ka-kind" name="kind"><option value="depot">Depot / Investment</option><option value="sachwert">Sachwert</option><option value="schuld">Schuld</option></select>
+        <label for="ka-name" style="position:absolute;left:-9999px">Bezeichnung</label><input id="ka-name" name="name" type="text" placeholder="z. B. Equipment" required>
+        <label for="ka-val" style="position:absolute;left:-9999px">Wert in €</label><input id="ka-val" name="value" type="number" step="0.01" inputmode="decimal" placeholder="Wert in €" required>
+        <button class="btn btn-primary btn-sm" type="submit">Hinzufügen</button>
+      </form>`;
+    el.innerHTML=h;
+  }
+  function addAsset(f){
+    const a={id:uid(),kind:f.kind.value,name:f.name.value.trim(),value:Number(f.value.value)||0,at:new Date().toISOString()};
+    if(!a.name)return;
+    SET('assets',[...DB('assets'),a]);selAcc='a:'+a.id;toast('Hinzugefügt ✓','success');paintKonten();
+  }
+  function updAsset(id,v){
+    const xs=DB('assets');const a=xs.find(x=>x.id===id);if(!a)return;
+    a.value=Number(v)||0;a.at=new Date().toISOString();delete a.positions;SET('assets',xs);toast('Gespeichert ✓','success');paintKonten();
+  }
+  function delAsset(id){
+    if(!confirm('Diesen Wert entfernen?'))return;
+    SET('assets',DB('assets').filter(x=>x.id!==id));selAcc=null;paintKonten();
+  }
+
+  /* ---------- Einstellungen › Verbindungen ---------- */
+  async function renderConn(){paintConn();if(await load())paintConn();}
+  function paintConn(){
+    const el=document.getElementById('conn-body');if(!el)return;
+    const w=state.wise||{},n=state.n26||{};
+    const pill=(ok,err)=>err?'<span class="pill err">Fehler</span>':ok?'<span class="pill ok"><span class="dot"></span>Aktiv</span>':'<span class="pill off">Nicht verbunden</span>';
+    const t=(l,v)=>`<div class="finset"><small>${l}</small><b>${v}</b></div>`;
+    const until=n.valid_until?new Date(n.valid_until):null;
+    const daysLeft=until?Math.ceil((until-Date.now())/DAY):null;
+    el.innerHTML=`
+      <div class="fcard"><div class="row"><div><h2>Wise · Birdseye Productions LLC</h2><div class="muted" style="font-size:13px">Business-Konto · EUR, USD, GBP · nur Lesezugriff</div></div>${pill(!!w.last_ok,w.last_error)}</div>
+        <div class="ctiles">${t('Letzter Abruf',ago(w.last_ok))}${t('Rhythmus','alle 15 Minuten')}${t('Freigabe','läuft nicht ab')}</div>
+        ${w.last_error?`<div class="neg" style="font-size:13px;margin-bottom:8px">${esc(w.last_error)}</div>`:''}</div>
+      <div class="fcard"><div class="row"><div><h2>N26</h2><div class="muted" style="font-size:13px">${(n.accounts||[]).length||'–'} Konten · über Enable Banking (PSD2) · nur Lesezugriff</div></div>${pill(!!n.session_id,n.last_error)}</div>
+        <div class="ctiles">${t('Letzter Abruf',ago(n.last_ok))}${t('Rhythmus','2× täglich (7 und 19 Uhr)')}${t('Freigabe bis',until?until.toLocaleDateString('de-DE')+(daysLeft!=null&&daysLeft<=21?` <span class="neg">· noch ${daysLeft} Tage</span>`:''):'–')}</div>
+        ${n.last_error?`<div class="neg" style="font-size:13px;margin-bottom:8px">${esc(n.last_error)}</div>`:''}
+        <div class="muted" style="font-size:12px">Die N26-Aktien laufen nicht über diese Schnittstelle. Sie werden unter Konten als Depot gepflegt.</div></div>
+      <div class="fcard"><div class="row"><div><h2>American Express</h2><div class="muted" style="font-size:13px">Kreditkarte Deutschland · kommt per CSV-Import</div></div>${pill(false)}</div></div>
+      <div class="fcard"><div class="row"><div><h2 style="font-size:14px">Rechnungen automatisch als bezahlt markieren</h2><div class="muted" style="font-size:13px;margin-top:4px">Aktiv · nur bei eindeutiger Zuordnung über Rechnungsnummer und Betrag</div></div><span class="pill ok">An</span></div></div>
+      <div><button type="button" class="btn btn-ghost btn-sm" id="conn-sync" onclick="BF.syncNow()">Jetzt abrufen</button> <span class="muted" style="font-size:12px">N26 höchstens alle 6 Std. (Bank-Vorgabe)</span></div>`;
+  }
+  async function syncNow(){
+    const b=document.getElementById('conn-sync');if(b){b.disabled=true;b.textContent='Wird abgerufen…';}
+    try{const {error}=await BSync.sb.rpc('bank_request_sync');if(error)throw error;toast('Abruf gestartet','success');}
+    catch(e){toast('Abruf nicht möglich: '+(e.message||e));}
+    setTimeout(async()=>{await load(true);paintConn();if(currentView==='home')paintHome();if(b){b.disabled=false;b.textContent='Jetzt abrufen';}},20000);
+  }
+
+  // Bankdaten im Hintergrund aktuell halten
+  setInterval(()=>{if(document.visibilityState==='visible'&&BSync.user)load(true).then(ok=>{if(!ok)return;if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();});},5*60000);
+  window.addEventListener('focus',()=>{if(BSync.user&&Date.now()-loadedAt>60000)load(true).then(ok=>{if(ok&&currentView==='home')paintHome();});});
+  // nach dem Login einmal laden
+  const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
+
+  return {renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
+})();
+// ?n26=ok aus der Adresszeile entfernen
+if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
 
 </script>
 </body>
