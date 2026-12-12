@@ -488,7 +488,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 @keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 .sidebar{width:210px;min-height:100vh;background:var(--glass);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:22px 0;flex-shrink:0;position:fixed;top:0;left:0;bottom:0;z-index:100;box-shadow:var(--sh-side)}
 .sidebar-logo{padding:0 20px 20px;display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.sidebar-logo img{width:36px;height:auto;object-fit:contain;filter:drop-shadow(2px 2px 4px rgba(163,177,198,.5))}
+.sidebar-logo img{width:36px;height:auto;object-fit:contain;filter:brightness(0) drop-shadow(2px 2px 4px rgba(163,177,198,.5))}
 .sidebar-logo span{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .nav-item{display:flex;align-items:center;gap:10px;padding:11px 16px;margin:3px 12px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;transition:all .28s var(--ease);border-radius:12px;position:relative}
 .nav-item:hover{color:var(--text);transform:translateX(3px)}
@@ -776,7 +776,8 @@ body.locked{overflow:hidden}
 .auth-gate.open{display:flex}
 .auth-card{width:100%;max-width:380px;background:var(--bg);border-radius:22px;box-shadow:var(--sh-out-lg);padding:30px 26px}
 .auth-logo{display:flex;align-items:center;gap:10px;margin-bottom:22px}
-.auth-logo img{height:22px}
+.auth-logo img{height:22px;filter:brightness(0)}
+body.dark .auth-logo img{filter:none}
 .auth-logo span{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:500}
 .auth-card h2{font-size:20px;font-weight:500;color:var(--white);margin-bottom:6px}
 .auth-card p{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:16px}
@@ -998,6 +999,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
     <button type="button" data-v="invoices" onclick="showView('invoices')">Invoices</button>
     <button type="button" data-v="estimates" onclick="showView('estimates')">Estimates</button>
     <button type="button" data-v="clients" onclick="showView('clients')">Clients</button>
+    <button type="button" data-v="rsettings" onclick="showView('rsettings')" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Einstellungen</span></button>
   </div>
   <div class="view active fin" id="view-home">
     <div class="home-head">
@@ -1016,7 +1018,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
         <div class="nw-range" id="nw-range">
           <button type="button" data-r="30">1M</button><button type="button" data-r="182" class="active">6M</button><button type="button" data-r="365">1J</button>
         </div>
-        <svg class="nw-chart" id="nw-chart" viewBox="0 0 560 140" preserveAspectRatio="none" role="img" aria-label="Verlauf des Nettovermögens"></svg>
+        <div class="nw-plot" id="nw-plot"><svg class="nw-chart" id="nw-chart" viewBox="0 0 560 140" preserveAspectRatio="none" role="img" aria-label="Verlauf des Nettovermögens"></svg><div class="nw-scrub" id="nw-scrub" aria-hidden="true"><i class="nw-sl"></i><i class="nw-sd"></i><div class="nw-tip"><b class="num"></b><span></span></div></div></div>
       </div>
     </section>
     <div class="home-grid">
@@ -1026,7 +1028,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
           <div class="muted" style="font-size:12px;margin-top:4px">ohne Umbuchungen · <a href="#" id="mon-more" style="color:var(--orange);font-weight:600;text-decoration:none">Details in Analytics →</a></div>
           <div class="mtiles"><div class="finset"><small>Einnahmen</small><b class="num pos" id="mon-in">–</b></div><div class="finset"><small>Ausgaben</small><b class="num" id="mon-out">–</b></div><div class="finset"><small>Bilanz</small><b class="num" id="mon-net">–</b></div></div>
         </section>
-        <section class="fcard"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Zum Rechnungsportal</button></div><div id="home-open"></div></section>
+        <section class="fcard"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Zum Rechnungsportal</button></div><div class="oi-sum" id="home-open-sum"></div><div id="home-open"></div></section>
       </div>
     </div>
   </div>
@@ -1078,9 +1080,8 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
     <div class="page-header"><div><div class="page-title">Data</div><div class="page-heading">Clients</div></div><button class="btn btn-primary" onclick="openClientModal()">+ New Client</button></div>
     <div class="table-wrap"><table><thead><tr><th>Name</th><th>Address</th><th>Country</th><th>Tax / VAT</th><th></th></tr></thead><tbody id="client-table"></tbody></table><div id="client-empty" class="empty-state" style="display:none"><div class="empty-state-icon">⊙</div><p>No clients yet</p><button class="btn btn-primary" onclick="openClientModal()">Add First Client</button></div></div>
   </div>
-  <div class="view" id="view-settings">
-    <div class="page-header"><div><div class="page-title">Configuration</div><div class="page-heading">Settings</div></div><button class="btn btn-primary" onclick="saveSettings()">Save Settings</button></div>
-    <div class="settings-section fin"><div class="settings-section-title">Verbindungen</div><div class="conn" id="conn-body"></div></div>
+  <div class="view" id="view-rsettings">
+    <div class="page-header"><div><div class="page-title">Rechnungen</div><div class="page-heading">Einstellungen</div></div><button class="btn btn-primary" onclick="saveSettings()">Save Settings</button></div>
     <div class="settings-section"><div class="settings-section-title">Your Company</div>
       <div class="form-row"><div class="form-group"><label>Company Name</label><input id="s-company"></div><div class="form-group"><label>Your Name</label><input id="s-name"></div></div>
       <div class="form-row single"><div class="form-group"><label>Address Line 1</label><input id="s-addr1"></div></div>
@@ -1090,10 +1091,14 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
     <div class="settings-section"><div class="settings-section-title">Bank Details</div>
       <div class="form-row"><div class="form-group"><label>Bank</label><input id="s-bank"></div><div class="form-group"><label>Account Holder</label><input id="s-holder"></div></div>
       <div class="form-row"><div class="form-group"><label>IBAN</label><input id="s-iban"></div><div class="form-group"><label>BIC / SWIFT</label><input id="s-bic"></div></div></div>
-    <div class="settings-section"><div class="settings-section-title">Appearance</div><label class="qr-toggle" style="margin-top:0"><input type="checkbox" id="s-theme" onchange="toggleTheme()"><span class="qr-switch"></span><span id="s-theme-label">Dark Mode</span></label></div>
     <div class="settings-section"><div class="settings-section-title">Defaults</div>
       <div class="form-row"><div class="form-group"><label>Default Notes</label><textarea id="s-footer" rows="3"></textarea></div><div class="form-group"><label>VAT (%)</label><input id="s-vat" type="number" value="0"></div></div></div>
+  </div>
+  <div class="view" id="view-settings">
+    <div class="page-header"><div><div class="page-title">Configuration</div><div class="page-heading">Settings</div></div></div>
+    <div class="settings-section"><div class="settings-section-title">Appearance</div><label class="qr-toggle" style="margin-top:0"><input type="checkbox" id="s-theme" onchange="toggleTheme()"><span class="qr-switch"></span><span id="s-theme-label">Dark Mode</span></label></div>
  <div class="settings-section"><div class="settings-section-title">Konto &amp; Sync</div><div class="acc-status" id="acc-status">Nicht angemeldet</div><div class="acc-row"><button class="btn btn-ghost btn-sm" onclick="BSync.flush();BSync.pull()">Jetzt synchronisieren</button><button class="btn btn-ghost btn-sm" onclick="BSync.exportBackup()">Backup herunterladen</button><label class="btn btn-ghost btn-sm" style="cursor:pointer">Backup importieren<input type="file" accept="application/json,.json" style="display:none" onchange="BSync.importBackup(this.files[0]);this.value=''"></label><button class="btn btn-danger btn-sm" onclick="BSync.logout()">Abmelden</button></div></div>
+    <div class="settings-section fin"><div class="settings-section-title">Verbindungen</div><div class="conn" id="conn-body"></div></div>
   </div>
 </main>
 <div class="modal-overlay" id="modal-client"><div class="modal-sm">
@@ -3730,7 +3735,7 @@ function refresh(t){
     if(t.has('ac')&&typeof loadAC==='function')loadAC();
     if(typeof docModalOpen==='function'&&docModalOpen())return;
     if(document.querySelector('.modal-overlay.open'))return;
-    if(currentView==='settings'){if(t.has('settings')&&!document.activeElement?.id?.startsWith('s-'))loadSettings();return;}
+    if(currentView==='settings'||currentView==='rsettings'){if(t.has('settings')&&!document.activeElement?.id?.startsWith('s-'))loadSettings();return;}
     showView(currentView);
   }catch(e){console.warn(e);}
 }
@@ -4069,6 +4074,8 @@ document.addEventListener('mousedown',e=>{
 .rech-tabs.on{display:flex}
 .rech-tabs button{border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--muted);padding:8px 16px;border-radius:10px;cursor:pointer;white-space:nowrap;transition:all .2s var(--ease)}
 .rech-tabs button.active{color:var(--orange);background:var(--bg);box-shadow:var(--sh-out-sm)}
+.rech-tabs button[data-v=rsettings]{display:inline-flex;align-items:center;gap:7px}
+.rech-tabs button[data-v=rsettings] svg{width:15px;height:15px;flex:none}
 .rech-tabs.on+.view.active,.rech-tabs.on~.view.active{padding-top:22px}
 .fin{color:var(--text)}
 .fin .num{font-variant-numeric:tabular-nums}
@@ -4084,7 +4091,7 @@ document.addEventListener('mousedown',e=>{
 .fin h2{margin:0;font-size:15px;font-weight:600}
 .fin .lnk{font-size:13px;font-weight:600;color:var(--orange);cursor:pointer;background:none;border:0;font-family:inherit;padding:0}
 .home-head{display:flex;align-items:center;justify-content:flex-start;gap:12px;margin-bottom:22px;min-height:34px}
-.home-logo{height:28px;width:auto;display:none;filter:brightness(0) opacity(.82)}
+.home-logo{height:28px;width:auto;display:none;filter:brightness(0)}
 body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .home-sync{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .home-sync i{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block}
@@ -4101,6 +4108,14 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .nw-range button{border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:5px 10px;border-radius:10px;cursor:pointer}
 .nw-range button.active{color:var(--orange);background:var(--bg);box-shadow:var(--sh-in-sm)}
 .nw-chart{width:100%;height:140px;display:block}
+.nw-plot{position:relative;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.nw-scrub{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .15s var(--ease)}
+.nw-scrub.on{opacity:1}
+.nw-sl{position:absolute;top:0;bottom:0;left:0;width:1px;background:var(--muted);opacity:.45;transform:translateX(var(--x,0))}
+.nw-sd{position:absolute;left:0;top:0;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#E8673C;box-shadow:0 0 0 3px var(--bg),0 2px 8px rgba(232,103,60,.45);transform:translate(var(--x,0),var(--y,0))}
+.nw-tip{position:absolute;top:0;left:0;transform:translate(-50%,calc(-100% - 8px));display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 11px;border-radius:10px;background:var(--bg);box-shadow:var(--sh-out-sm);white-space:nowrap;z-index:3}
+.nw-tip b{font-size:15px;font-weight:700;color:var(--text)}
+.nw-tip span{font-size:11px;color:var(--muted)}
 .home-grid{display:flex;gap:24px;align-items:flex-start}
 .home-grid>.fcard{flex:1.4;min-width:0}
 .home-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:24px}
@@ -4109,6 +4124,10 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .mtiles small{display:block;font-size:12px;color:var(--muted)}
 .mtiles b{font-size:18px;font-weight:700}
 .grp{margin-top:12px}
+.oi-sum{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:6px 0 4px}
+.oi-sum:empty{display:none}
+.oi-sum b{font-size:26px;font-weight:700;letter-spacing:-.01em;color:var(--orange)}
+.oi-sum span{font-size:13px}
 .fin .empty{font-size:13px;color:var(--muted);padding:8px 0}
 .kgrid{display:flex;gap:24px;align-items:flex-start}
 .klist{width:400px;flex-shrink:0;display:flex;flex-direction:column;gap:10px}
@@ -4147,6 +4166,10 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 @media (max-width:760px){
   .nav-item.nav-settings{display:none!important}
   .rech-tabs{margin:18px 16px 0;max-width:calc(100% - 32px)}
+  .rech-tabs{width:calc(100% - 32px);box-sizing:border-box;margin-top:calc(50px + env(safe-area-inset-top))}
+  .rech-tabs button{flex:1 1 auto;padding:8px 7px}
+  .rech-tabs button[data-v=rsettings]{flex:0 0 auto;padding:8px 10px}
+  .rech-tabs button[data-v=rsettings] span{display:none}
   .home-logo{display:block}
   .home-gear{display:inline-flex;margin-left:auto}
   .home-sync{display:none}
@@ -4229,7 +4252,7 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 /* ===== Birdseye Finanzen (Etappe 1): Navigation, Übersicht, Konten, Verbindungen =====
    Bankdaten kommen nur lesend aus Supabase (bank_state, bank_tx; RLS: nur du + 2FA).
    Manuelle Werte (Depot, Sachwerte, Schulden) liegen in der synchronisierten Sammlung "assets". */
-const REV=['dashboard','invoices','estimates','clients'];
+const REV=['dashboard','invoices','estimates','clients','rsettings'];
 let lastRech='dashboard';
 currentView='home';
 function showView(v){
@@ -4250,7 +4273,8 @@ function showView(v){
   if(v==='invoices')renderInvoices();
   if(v==='estimates')renderEstimates();
   if(v==='clients')renderClients();
-  if(v==='settings'){loadSettings();BF.renderConn();}
+  if(v==='rsettings')loadSettings();
+  if(v==='settings')BF.renderConn();
   if(window.scrollTo)window.scrollTo(0,0);
 }
 
@@ -4441,12 +4465,14 @@ const BF=(()=>{
     $('mon-net').textContent=signEur(M.net);$('mon-net').className='num '+(M.net>=0?'pos':'neg');
     // Offene Rechnungen
     const list=oi.slice().sort((a,b)=>day(b.date||0)-day(a.date||0));
+    const oiSum=list.reduce((s,d)=>s+Number(d.total||0),0);
+    $('home-open-sum').innerHTML=list.length?`<b class="num">${eur(oiSum,2)}</b><span class="muted">kommen noch · ${list.length} ${list.length===1?'Rechnung':'Rechnungen'}</span>`:'';
     $('home-open').innerHTML=list.length?list.map(d=>{const age=d.date?Math.floor((Date.now()-day(d.date))/DAY):0;return `<div class="line" style="cursor:pointer" onclick="editDoc('${d.id}')"><span>${esc(d.number||'')} · ${esc(d.clientName||'')}${age>60?` <span class="neg" style="font-size:12px;font-weight:600">seit ${age} Tagen</span>`:''}</span><span class="num">${eur(d.total,2)}</span></div>`;}).join(''):'<div class="empty">Alles bezahlt.</div>';
   }
   function chart(T){
     const svg=document.getElementById('nw-chart');if(!svg)return;
     document.querySelectorAll('#nw-range button').forEach(b=>b.classList.toggle('active',+b.dataset.r===range));
-    if(!tx.length){svg.innerHTML='';return;}
+    if(!tx.length){svg.innerHTML='';scrubData=null;hideScrub();return;}
     const N=60,now=Date.now(),pts=[];
     const eod=t=>{const d=new Date(t);d.setHours(23,59,59,999);return Math.min(d.getTime(),now);};
     for(let i=0;i<=N;i++){const ts=eod(now-range*DAY+i*range*DAY/N);pts.push(netAt(ts,T));}
@@ -4454,9 +4480,63 @@ const BF=(()=>{
     const X=i=>i/N*560,Y=v=>12+(1-(v-mn)/span)*104;
     let d=`M0 ${Y(pts[0]).toFixed(1)}`;pts.forEach((v,i)=>{if(i)d+=` L${X(i).toFixed(1)} ${Y(v).toFixed(1)}`;});
     const fill=d+` L560 140 L0 140Z`;
+    scrubData={pts,ys:pts.map(Y),N,T,from:now-range*DAY,now,range,cache:new Map()};hideScrub();
     svg.innerHTML=`<defs><linearGradient id="nwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8673C" stop-opacity=".22"/><stop offset="1" stop-color="#E8673C" stop-opacity="0"/></linearGradient></defs><path d="${fill}" fill="url(#nwg)"/><path d="${d}" fill="none" stroke="#E8673C" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
   }
   document.addEventListener('click',e=>{const b=e.target.closest('#nw-range button');if(!b)return;range=+b.dataset.r;chart(totals());});
+
+  /* Wert im Verlauf: Maus darüberfahren (Laptop) bzw. Finger halten/streichen (Handy) */
+  let scrubData=null;
+  function hideScrub(){const el=document.getElementById('nw-scrub');if(el)el.classList.remove('on');}
+  function showScrub(clientX){
+    const D=scrubData,plot=document.getElementById('nw-plot'),el=document.getElementById('nw-scrub');
+    if(!D||!plot||!el)return;
+    const r=plot.getBoundingClientRect();if(!r.width)return;
+    const f=Math.max(0,Math.min(1,(clientX-r.left)/r.width));
+    // Tag unter dem Zeiger, Wert exakt für diesen Tag
+    const dayIdx=Math.round(f*D.range),ts=Math.min(D.from+dayIdx*DAY,D.now);
+    const eodTs=Math.min(new Date(ts).setHours(23,59,59,999),D.now);
+    let v=D.cache.get(dayIdx);if(v==null){v=netAt(eodTs,D.T);D.cache.set(dayIdx,v);}
+    // Punkt sitzt genau auf der gezeichneten Linie
+    const xi=f*D.N,i0=Math.min(Math.floor(xi),D.N-1),fr=xi-i0;
+    const y=D.ys[i0]+(D.ys[i0+1]-D.ys[i0])*fr;
+    const x=f*r.width,yPx=y/140*r.height;
+    el.style.setProperty('--x',x+'px');el.style.setProperty('--y',yPx+'px');
+    const tip=el.querySelector('.nw-tip');
+    tip.querySelector('b').textContent=eur(v);
+    const isToday=dayIdx>=D.range;
+    tip.querySelector('span').textContent=isToday?'Heute':new Date(eodTs).toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric'});
+    const tw=tip.offsetWidth||120;
+    tip.style.left=Math.max(tw/2,Math.min(r.width-tw/2,x))+'px';
+    el.classList.add('on');
+  }
+  (function bindScrub(){
+    const plot=document.getElementById('nw-plot');if(!plot)return;
+    plot.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')showScrub(e.clientX);});
+    plot.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hideScrub();});
+    // Touch: kurz halten oder waagerecht streichen startet; senkrecht wischen scrollt weiter die Seite
+    let tId=null,sx=0,sy=0,active=false,lastX=0;
+    const stop=()=>{clearTimeout(tId);tId=null;active=false;plot.classList.remove('scrubbing');hideScrub();};
+    const start=x=>{active=true;clearTimeout(tId);tId=null;plot.classList.add('scrubbing');showScrub(x);};
+    plot.addEventListener('touchstart',e=>{
+      if(e.touches.length!==1){stop();return;}
+      const t=e.touches[0];sx=lastX=t.clientX;sy=t.clientY;active=false;
+      clearTimeout(tId);tId=setTimeout(()=>start(lastX),180);
+    },{passive:true});
+    plot.addEventListener('touchmove',e=>{
+      const t=e.touches[0];if(!t)return;lastX=t.clientX;
+      if(!active){
+        const dx=Math.abs(t.clientX-sx),dy=Math.abs(t.clientY-sy);
+        if(dy>8&&dy>dx){clearTimeout(tId);tId=null;return;}
+        if(dx>6&&dx>=dy)start(t.clientX);else return;
+      }
+      if(e.cancelable)e.preventDefault();
+      showScrub(t.clientX);
+    },{passive:false});
+    plot.addEventListener('touchend',stop);
+    plot.addEventListener('touchcancel',stop);
+    plot.addEventListener('contextmenu',e=>{if(active)e.preventDefault();});
+  })();
 
   /* ---------- Konten ---------- */
   async function renderKonten(){paintKonten();if(await load())paintKonten();}
