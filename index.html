@@ -4263,7 +4263,7 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-recon{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:6px}
 .an-recon em{font-style:normal;font-size:12px;margin-left:4px}
 #an-income{scroll-margin-top:20px;transition:box-shadow .3s}
-#an-bars.an-flash,#an-income.an-flash{box-shadow:var(--sh-out),0 0 0 2px var(--green)}
+#an-bars.an-flash,#an-income.an-flash,#an-kunden.an-flash,#an-priv.an-flash{box-shadow:var(--sh-out),0 0 0 2px var(--green)}
 .an-done{margin-top:6px;border-top:1px solid var(--line);padding-top:4px}
 .an-st{font-weight:600}.an-st.dep{color:var(--muted)}.an-st.real{color:var(--green)}
 .an-rv .an-rbtn{flex-shrink:0}
@@ -4757,7 +4757,7 @@ const BF=(()=>{
   /* ---------- Konten ---------- */
   async function renderKonten(){paintKonten();if(await load())paintKonten();}
   function openAcc(k){if(k)selAcc=k;showView('konten');window.scrollTo(0,0);const d=document.getElementById('k-detail');if(d&&window.innerWidth<800)setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),60);}
-  function openInv(){const f=document.getElementById('invoice-filter'),q=document.getElementById('invoice-search');if(f)f.value='open';if(q)q.value='';showView('invoices');window.scrollTo(0,0);}
+  function openInv(st){const f=document.getElementById('invoice-filter'),q=document.getElementById('invoice-search');if(f)f.value=st||'open';if(q)q.value='';showView('invoices');window.scrollTo(0,0);}
   function paintKonten(){
     const list=document.getElementById('k-list');if(!list)return;
     const banks=bankParts(),A=assets(),n=state.n26||{};
@@ -5095,6 +5095,7 @@ const AN=(()=>{
     body.querySelectorAll('[data-biz]').forEach(e=>e.onclick=()=>{const r=rules();r.biz=r.biz||{};if(r.biz[e.dataset.biz])delete r.biz[e.dataset.biz];else r.biz[e.dataset.biz]=true;SET('rules',r);if(typeof toast==='function')toast(r.biz[e.dataset.biz]?'Zählt jetzt als Geschäftseinnahme':'Wieder privat','success');paint();});
     const flash=el=>{if(!el)return;setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60);el.classList.add('an-flash');setTimeout(()=>el.classList.remove('an-flash'),1400);};
     if(focusIn&&tab==='cashflow'){focusIn=false;flash($('an-income'));}
+    body.querySelectorAll('[data-scroll]').forEach(e=>e.onclick=()=>flash($(e.dataset.scroll)));
     if(focusBars&&tab==='cashflow'){focusBars=false;flash($('an-bars'));}
     if(scrollCat&&tab==='ausgaben'){scrollCat=false;setTimeout(()=>{const el=$('an-catdetail');if(el&&el.getBoundingClientRect().top>window.innerHeight*.5)el.scrollIntoView({behavior:'smooth',block:'start'});},60);}
     body.querySelectorAll('[data-rdone]').forEach(e=>e.onclick=()=>{revDone=!revDone;paint();});
@@ -5222,10 +5223,10 @@ const AN=(()=>{
     const diffs=pd.filter(d=>{const x=hit.get(d.id);return !x||x.diff>0.005;});
     const recv=pd.reduce((s,d)=>{const x=hit.get(d.id);return s+(x&&x.t?x.t.amount:0);},0);
     const abg=pd.length?`<section class="fcard"><h2>Abgleich mit dem Rechnungsportal</h2><div class="an-recon" style="margin-top:8px"><div class="row"><span>Laut Rechnungsportal bezahlt <em class="muted">${pd.length} Rechnung${pd.length===1?'':'en'}</em></span><b class="num">${eur(pdSum,2)}</b></div><div class="row"><span>Davon auf dem Konto eingegangen</span><b class="num">${eur(recv,2)}</b></div>${diffs.map(d=>{const x=hit.get(d.id);return `<div class="an-note">${x?`Rechnung ${esc(d.number)} · ${esc(d.clientName)}: ${eur(x.t.amount,2)} statt ${eur(Number(d.total),2)} eingegangen (${eur(x.diff,2)} weniger)`:`Rechnung ${esc(d.number)} · ${esc(d.clientName)} (${eur(Number(d.total),2)}): kein passender Zahlungseingang gefunden`}</div>`;}).join('')}</div></section>`:'';
-    const priv=PV.length?`<section class="fcard an-wide"><div class="row"><h2>Privat eingegangen</h2><b class="num">${eur(pv)}</b></div><div class="muted" style="font-size:13px;margin:4px 0 6px">Keiner Rechnung zuzuordnen, zählt deshalb nicht als Einnahme, nur im Gesamtvermögen. War etwas doch geschäftlich, z. B. ohne Rechnung in der App, tippe auf „Geschäftlich“.</div>
+    const priv=PV.length?`<section class="fcard an-wide" id="an-priv"><div class="row"><h2>Privat eingegangen</h2><b class="num">${eur(pv)}</b></div><div class="muted" style="font-size:13px;margin:4px 0 6px">Keiner Rechnung zuzuordnen, zählt deshalb nicht als Einnahme, nur im Gesamtvermögen. War etwas doch geschäftlich, z. B. ohne Rechnung in der App, tippe auf „Geschäftlich“.</div>
       ${PV.slice(0,40).map(t=>`<div class="line"><div><div style="font-weight:600">${esc(name(t))}</div><div class="muted" style="font-size:12px">${fd(t)} · ${srcN(t)}${t.reference?' · '+esc(String(t.reference).slice(0,60)):''}</div></div><div class="an-txr"><span class="num" style="font-weight:600">${eur(t.amount,2)}</span><button type="button" class="btn btn-ghost btn-sm" data-biz="${esc(t.id)}">Geschäftlich</button></div></div>`).join('')}${PV.length>40?`<div class="muted an-hint">und ${PV.length-40} weitere</div>`:''}</section>`:'';
-    return `<div class="an-tiles">${tile('Einnahmen',eur(ein),'nur Geschäft · Zahlungen auf Rechnungen','pos')}${tile('Rechnungen bezahlt',String(pd.length),pd.length?eur(pdSum)+' laut Portal':'im Zeitraum')}${tile('Ø pro Monat '+y,eur(avg),ms.length+' Monat'+(ms.length===1?'':'e')+' mit Bankdaten')}${tile('Privat eingegangen',eur(pv),'zählt nicht als Einnahme')}</div>
-      <div class="an-grid"><section class="fcard${abg?'':' an-wide'}"><div class="row"><h2>Nach Kunde</h2><a href="#" class="lnk" data-go="cashflow">← Cashflow</a></div><div class="an-cats" style="margin-top:8px">${list||'<div class="empty">Keine Rechnungszahlungen in diesem Zeitraum</div>'}</div><div class="muted an-hint">Kunde antippen zeigt die einzelnen Zahlungen mit Rechnungsnummer.</div></section>${abg}${priv}</div>`;
+    return `<div class="an-tiles">${tile('Einnahmen',eur(ein),'nur Geschäft · Zahlungen auf Rechnungen','pos','data-scroll="an-kunden"')}${tile('Rechnungen bezahlt',String(pd.length),pd.length?eur(pdSum)+' laut Portal':'im Zeitraum','','onclick="BF.openInv(\'paid\')"')}${tile('Ø pro Monat '+y,eur(avg),ms.length+' Monat'+(ms.length===1?'':'e')+' mit Bankdaten','','data-go="bars"')}${tile('Privat eingegangen',eur(pv),'zählt nicht als Einnahme','',PV.length?'data-scroll="an-priv"':'')}</div>
+      <div class="an-grid"><section class="fcard${abg?'':' an-wide'}" id="an-kunden"><div class="row"><h2>Nach Kunde</h2><a href="#" class="lnk" data-go="cashflow">← Cashflow</a></div><div class="an-cats" style="margin-top:8px">${list||'<div class="empty">Keine Rechnungszahlungen in diesem Zeitraum</div>'}</div><div class="muted an-hint">Kunde antippen zeigt die einzelnen Zahlungen mit Rechnungsnummer.</div></section>${abg}${priv}</div>`;
   }
   function review(y,m){
     const okm=R().ok||{};
