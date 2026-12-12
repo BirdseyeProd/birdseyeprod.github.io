@@ -5162,36 +5162,40 @@ const AN=(()=>{
     const last=span.slice(0,3),prev=span.slice(3);
     if(!last.length)return '<div class="fcard"><div class="empty">Für die Spar-Übersicht braucht es mindestens einen abgeschlossenen Monat mit Bankdaten.</div></div>';
     const ri=R().reinv||{},F=fixed(),fset=new Set(F.map(f=>f.key)),fsum=F.reduce((s,f)=>s+f.amt,0);
-    const isVar=t=>!fset.has(fkey(t))&&!ri[cat(t)];
+    const NOVAR={'Steuern & Abgaben':1};
+    const isVar=t=>!fset.has(fkey(t))&&!ri[cat(t)]&&!NOVAR[cat(t)];
+    const clean=n=>String(n).replace(/\s*[*#]*\s*(nr|no\.?)?\s*\d{4,}[\w*-]*$/i,'').replace(/\s+\d{3,}$/,'').replace(/[*\s]+$/,'').trim()||n;
     const per=(ps,fn)=>ps.length?ps.reduce((s,p)=>s+fn(p.y,p.m),0)/ps.length:0;
     const ein=per(last,(y,m)=>sum(ins(y,m))),aus=per(last,(y,m)=>sumO(outs(y,m)));
     const reinv=per(last,(y,m)=>sumO(outs(y,m).filter(t=>ri[cat(t)])));
+    const tax=per(last,(y,m)=>sumO(outs(y,m).filter(t=>NOVAR[cat(t)])));
     const catAvg=ps=>{const o={};ps.forEach(p=>outs(p.y,p.m).filter(isVar).forEach(t=>{const c=cat(t);o[c]=(o[c]||0)-t.amount;}));Object.keys(o).forEach(k=>o[k]/=Math.max(1,ps.length));return o;};
     const L=catAvg(last),Pv=catAvg(prev);
     const vsum=Object.values(L).reduce((s,v)=>s+Math.max(0,v),0);
     const cats=Object.entries(L).filter(([c,v])=>v>=5).sort((a,b)=>b[1]-a[1]).slice(0,9);
     const mx=cats.length?cats[0][1]:1,lbl=last.length===1?'letzten Monat':`Ø der letzten ${last.length} Monate`;
-    const trend=c=>{const p=Pv[c]||0;if(!prev.length||p<5)return '';const d=(L[c]-p)/p*100;return Math.abs(d)<10?'<span>wie sonst</span> · ':`<b class="${d>0?'neg':'pos'}">${d>0?'▲':'▼'} ${Math.round(Math.abs(d))} % ${d>0?'mehr':'weniger'} als sonst</b> · `;};
+    const trend=c=>{const p=Pv[c]||0;if(!prev.length||p<50)return '';const d=(L[c]-p)/p*100;return Math.abs(d)<10?'<span>wie sonst</span> · ':d>200?`<b class="neg">▲ deutlich mehr als sonst</b> · `:`<b class="${d>0?'neg':'pos'}">${d>0?'▲':'▼'} ${Math.round(Math.abs(d))} % ${d>0?'mehr':'weniger'} als sonst</b> · `;};
     const big=T().filter(t=>t.amount<=-300&&real(t)&&isVar(t)&&last.some(p=>inPer(t,p.y,p.m))&&cat(t)!=='Amex-Abrechnung').sort((a,b)=>a.amount-b.amount).slice(0,8);
-    const fr={};T().filter(t=>t.amount<0&&real(t)&&isVar(t)&&last.some(p=>inPer(t,p.y,p.m))).forEach(t=>{const k=fkey(t);(fr[k]=fr[k]||{n:name(t),l:[]}).l.push(-t.amount);});
+    const fr={};T().filter(t=>t.amount<0&&real(t)&&isVar(t)&&last.some(p=>inPer(t,p.y,p.m))).forEach(t=>{const k=fkey(t);(fr[k]=fr[k]||{n:clean(name(t)),l:[]}).l.push(-t.amount);});
     const often=Object.values(fr).filter(v=>v.l.length>=5&&v.l.reduce((s,x)=>s+x,0)/v.l.length<40).map(v=>({n:v.n,c:v.l.length,m:v.l.reduce((s,x)=>s+x,0)/last.length})).sort((a,b)=>b.m-a.m).slice(0,6);
     const A=(DB('assets')||[]).filter(a=>a&&!a.deleted&&a.kind==='sachwert'&&Number(a.dep)>0);
     const depM=A.reduce((s,a)=>s+(Number(a.base)||0)*Number(a.dep)/100/12,0);
     const amex=L['Amex-Abrechnung']||0,net=ein-aus;
-    return `<div class="an-tiles">${tile('Übrig pro Monat',(net<0?'− ':'+ ')+eur(Math.abs(net)),lbl,net<0?'neg':'pos')}${tile('Ausgaben pro Monat',eur(aus),'ohne Umbuchungen und Investments')}${tile('Davon beeinflussbar',eur(vsum),'ohne Fixkosten'+(reinv?' und Weiterberechnetes':''))}${tile('Fixkosten',eur(fsum),F.length+(F.length===1?' Vertrag':' Verträge')+' · '+eur(fsum*12)+' im Jahr')}</div>
+    return `<div class="an-tiles">${tile('Übrig pro Monat',(net<0?'− ':'+ ')+eur(Math.abs(net)),lbl,net<0?'neg':'pos')}${tile('Ausgaben pro Monat',eur(aus),'ohne Umbuchungen und Investments')}${tile('Davon beeinflussbar',eur(vsum),'ohne Fixkosten, Steuern'+(reinv?', Weiterberechnetes':''))}${tile('Fixkosten',eur(fsum),F.length+(F.length===1?' Vertrag':' Verträge')+' · '+eur(fsum*12)+' im Jahr')}</div>
     <div class="an-grid">
       <section class="fcard an-wide"><div class="row"><h2>Wo das meiste Geld hingeht</h2><span class="muted" style="font-size:13px">${lbl} · ohne Fixkosten</span></div>
         <div class="an-cats">${cats.map(([c,v])=>`<div class="an-cat" data-gocat="${esc(c)}" style="cursor:pointer"><div class="row"><span>${esc(c)}</span><b class="num">${eur(v)}<small class="muted"> /Monat</small></b></div><div class="an-track"><i style="width:${Math.max(2,v/mx*100)}%"></i></div><div class="muted an-save">${trend(c)}${c==='Amex-Abrechnung'?'Ohne Einzelumsätze lässt sich hier nicht weiter aufschlüsseln, wofür es war.':`20 % weniger wären ${eur(v*.2*12)} mehr im Jahr`}</div></div>`).join('')||'<div class="empty">Keine variablen Ausgaben</div>'}</div></section>
       <section class="fcard"><h2>Häufige Kleinbeträge</h2><div class="muted" style="font-size:13px;margin:4px 0 6px">Viele kleine Zahlungen fallen kaum auf, summieren sich aber.</div>${often.map(o=>`<div class="line"><div><div style="font-weight:600">${esc(o.n)}</div><div class="muted" style="font-size:12px">${o.c}× in ${last.length} Monat${last.length===1?'':'en'}</div></div><span class="num" style="font-weight:600">${eur(o.m)}<small class="muted"> /Monat</small></span></div>`).join('')||'<div class="empty">Keine auffälligen Kleinbeträge</div>'}</section>
-      <section class="fcard"><h2>Größere Einzelausgaben</h2><div class="muted" style="font-size:13px;margin:4px 0 6px">ab 300 € in den letzten ${last.length} Monaten, ohne Fixkosten</div>${big.map(t=>`<div class="line"><div><div style="font-weight:600">${esc(name(t))}</div><div class="muted" style="font-size:12px">${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})} · ${esc(cat(t))}</div></div><span class="num" style="font-weight:600">${eur(-t.amount)}</span></div>`).join('')||'<div class="empty">Keine</div>'}</section>
-      <section class="fcard"><div class="row"><h2>Fixkosten im Jahr</h2><a href="#" class="lnk" data-go="fixkosten">Verträge</a></div>${F.slice().sort((a,b)=>b.amt-a.amt).slice(0,8).map(f=>`<div class="line"><span>${esc(f.name)}</span><span class="num" style="font-weight:600">${eur(f.amt*12)}</span></div>`).join('')||'<div class="empty">Keine erkannt</div>'}<div class="line"><b>Zusammen</b><b class="num">${eur(fsum*12)}</b></div></section>
+      <section class="fcard"><h2>Größere Einzelausgaben</h2><div class="muted" style="font-size:13px;margin:4px 0 6px">ab 300 € in den letzten ${last.length} Monaten, ohne Fixkosten</div>${big.map(t=>`<div class="line"><div><div style="font-weight:600">${esc(clean(name(t)))}</div><div class="muted" style="font-size:12px">${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})} · ${esc(cat(t))}</div></div><span class="num" style="font-weight:600">${eur(-t.amount)}</span></div>`).join('')||'<div class="empty">Keine</div>'}</section>
+      <section class="fcard"><div class="row"><h2>Fixkosten im Jahr</h2><a href="#" class="lnk" data-go="fixkosten">Verträge</a></div>${F.slice().sort((a,b)=>b.amt-a.amt).slice(0,8).map(f=>`<div class="line"><span>${esc(clean(f.name))}</span><span class="num" style="font-weight:600">${eur(f.amt*12)}</span></div>`).join('')||'<div class="empty">Keine erkannt</div>'}<div class="line"><b>Zusammen</b><b class="num">${eur(fsum*12)}</b></div></section>
       <section class="fcard"><h2>Sonst gut zu wissen</h2>
         ${depM?`<div class="line"><div><div style="font-weight:600">Wertverlust deiner Sachwerte</div><div class="muted" style="font-size:12px">${A.map(a=>esc(a.name)).join(', ')} · zählt nicht im Cashflow</div></div><span class="num" style="font-weight:600">${eur(depM)}<small class="muted"> /Monat</small></span></div>`:''}
+        ${tax?`<div class="line"><div><div style="font-weight:600">Steuern & Abgaben</div><div class="muted" style="font-size:12px">${lbl} · nicht beeinflussbar gezählt</div></div><span class="num" style="font-weight:600">${eur(tax)}<small class="muted"> /Monat</small></span></div>`:''}
         ${reinv?`<div class="line"><div><div style="font-weight:600">Weiterberechnete Kosten</div><div class="muted" style="font-size:12px">kommen über Rechnungen zurück</div></div><span class="num" style="font-weight:600">${eur(reinv)}<small class="muted"> /Monat</small></span></div>`:''}
         ${amex?`<div class="line"><div><div style="font-weight:600">Amex-Abrechnung</div><div class="muted" style="font-size:12px">${Math.round(amex/Math.max(1,vsum)*100)} % deiner beeinflussbaren Ausgaben ohne Details</div></div><span class="num" style="font-weight:600">${eur(amex)}<small class="muted"> /Monat</small></span></div>`:''}
         <div class="line"><div><div style="font-weight:600">Einnahmen</div><div class="muted" style="font-size:12px">${lbl}</div></div><span class="num pos" style="font-weight:600">${eur(ein)}</span></div></section>
     </div>
-    <div class="muted an-foot">Verglichen werden die letzten ${last.length} abgeschlossenen Monate mit den ${prev.length} Monaten davor. Fixkosten, Weiterberechnetes, Umbuchungen, MoneyBeams, Investments und Anschaffungen zählen hier nicht als beeinflussbar.</div>`;
+    <div class="muted an-foot">Verglichen werden die letzten ${last.length} abgeschlossenen Monate mit den ${prev.length} Monaten davor. Fixkosten, Steuern, Weiterberechnetes, Umbuchungen, MoneyBeams, Investments und Anschaffungen zählen hier nicht als beeinflussbar.</div>`;
   }
   function fixkosten(){
     const F=fixed(),fsum=F.reduce((s,f)=>s+f.amt,0);
