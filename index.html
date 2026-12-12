@@ -1007,6 +1007,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
       <div class="home-sync" id="home-sync"><i></i><span>Lade Konten…</span></div>
       <button type="button" class="home-gear" aria-label="Einstellungen" onclick="showView('settings')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </div>
+    <div id="home-amex"></div>
     <section class="fcard nw-card">
       <div class="nw-left">
         <div class="lbl">Gesamtvermögen</div>
@@ -3648,7 +3649,7 @@ const md=document.getElementById('modal-doc');if(md&&window.MutationObserver){le
 const BSync=(()=>{
 const SB_URL='https://kmfzknpvdkzhqbotivmp.supabase.co';
 const SB_KEY='sb_publishable_qs2fE9uBspHKJ5req8lbaA_w1QImR3u';
-const ARR=['docs','clients','assets'],OBJ=['settings','geo','ac','rules'],ALL=[...ARR,...OBJ];
+const ARR=['docs','clients','assets','amex'],OBJ=['settings','geo','ac','rules'],ALL=[...ARR,...OBJ];
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){localStorage.setItem(k,JSON.stringify(v));},del(k){localStorage.removeItem(k);}};
 const lsKey=c=>c==='ac'?'bs_ac':'bs_'+c;
 const rk=(c,i)=>c+':'+i;
@@ -4130,6 +4131,10 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .grp{margin-top:12px}
 .oi-sum{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:6px 0 4px}
 .oi-sum:empty{display:none}
+#home-amex:empty{display:none}
+.ax-due{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px;box-shadow:var(--sh-out),inset 3px 0 0 var(--orange)}
+.ax-act{display:flex;gap:8px;flex-shrink:0;align-items:center}
+@media (max-width:700px){.ax-due{flex-direction:column;align-items:stretch;margin-bottom:16px}.ax-act>*{flex:1;text-align:center;justify-content:center}}
 .fin .line.lk,.mtiles .lk,.oi-sum .lk{cursor:pointer}
 .fin .line.lk{margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:10px}
 .fin .line.lk:hover,.fin .line.lk:focus-visible{background:var(--seg)}
@@ -4358,10 +4363,11 @@ const BF=(()=>{
   const signEur=n=>(n<0?'− ':'+ ')+eur(Math.abs(n));
   const day=s=>new Date(s).getTime();
   const DAY=86400000;
-  let state={},tx=[],loadedAt=0,loading=null,range=182,selAcc=null;
+  let state={},tx=[],bank=[],axRaw=null,loadedAt=0,loading=null,range=182,selAcc=null;
 
   /* ---------- Laden ---------- */
   async function load(force){
+    syncAx();
     const sb=BSync.sb;
     if(!sb||!BSync.user)return false;
     if(!force&&loadedAt&&Date.now()-loadedAt<5*60000)return true;
@@ -4378,7 +4384,7 @@ const BF=(()=>{
           if(error)throw error;
           rows.push(...data);if(data.length<1000)break;
         }
-        state=s;tx=enrich(rows.map(r=>({...r,amount:Number(r.amount)})));loadedAt=Date.now();
+        state=s;bank=rows.map(r=>({...r,amount:Number(r.amount)}));tx=build();loadedAt=Date.now();
         return true;
       }catch(e){console.warn('Bankdaten',e);return false;}
       finally{loading=null;}
@@ -4460,7 +4466,7 @@ const BF=(()=>{
     if(t.id&&pairs().has(t.id))return true;
     if(OWN.test(t.counterparty||''))return true;
     if(isInvest(t))return true; // Krypto-Plattformen: Investment, keine Ausgabe oder Einnahme
-    if(amexConnected()&&/american express|amex/i.test(t.counterparty||''))return true; // Kartenabrechnung zählt dann nicht doppelt
+    if(t.source!=='amex'&&/american express|\bamex\b/i.test(t.counterparty||'')&&amexCovers(t))return true; // Einzelumsätze importiert → Abbuchung ist nur die Begleichung
     return false;
   }
   /* Ein- und Auszahlungen Depot: im Depot-Eintrag als Buchungs-IDs hinterlegt */
@@ -4504,8 +4510,98 @@ const BF=(()=>{
     if(!d)return false;
     d.transfers=Array.from(new Set([...(d.transfers||[]),id]));SET('assets',A);return true;
   }
-  const amexConnected=()=>!!(state.amex&&state.amex.last_ok);
   const isEur=t=>(t.currency||'EUR')==='EUR';
+
+
+  /* ---------- American Express: Umsätze aus dem CSV-Export (Sammlung „amex“, ein Datensatz pro Umsatz) ---------- */
+  const AXPAY=/zahlung.*erhalten|überweisung erhalten|ueberweisung erhalten|payment received|rücklastschrift|ruecklastschrift/i;
+  const axAll=()=>(DB('amex')||[]).filter(r=>r&&r.id&&r.d);
+  function axTx(r){return {id:r.id,source:'amex',account:'amex',booked_at:r.d+'T12:00:00+00:00',amount:-r.a,currency:'EUR',counterparty:r.n,reference:'',description:r.h?'Zusatzkarte '+r.h:'',kind:'CARD',city:r.c||''};}
+  function build(){
+    const ax=axAll().filter(r=>!r.pay).map(axTx);
+    return enrich(bank.concat(ax)).sort((a,b)=>day(b.booked_at)-day(a.booked_at));
+  }
+  function syncAx(){const raw=localStorage.getItem('bs_amex')||'';if(raw!==axRaw){axRaw=raw;tx=build();}}
+  let axInfoC={raw:null,v:null};
+  function amexInfo(){
+    const raw=localStorage.getItem('bs_amex')||'';if(raw===axInfoC.raw)return axInfoC.v;
+    const rows=axAll(),ch=rows.filter(r=>!r.pay),months=new Set(rows.map(r=>r.d.slice(0,7)));
+    const last=ch.reduce((m,r)=>r.d>m?r.d:m,''),first=ch.reduce((m,r)=>!m||r.d<m?r.d:m,'');
+    axInfoC={raw,v:{n:ch.length,months,last,first,pays:rows.filter(r=>r.pay)}};return axInfoC.v;
+  }
+  /* Die Amex-Abbuchung auf N26 ist nur die Begleichung der Karte, sobald die Einzelumsätze dieses Zeitraums importiert sind */
+  function amexCovers(t){
+    const I=amexInfo();if(!I.n)return false;
+    const d=day(t.booked_at),a=Math.abs(t.amount);
+    if(I.pays.some(p=>Math.abs(Math.abs(p.a)-a)<0.01&&Math.abs(day(p.d)-d)<=10*DAY))return true; // passende Zahlung im Amex-Export
+    const ref=new Date(d-20*DAY),k=ref.getFullYear()+'-'+String(ref.getMonth()+1).padStart(2,'0');
+    return I.months.has(k);
+  }
+  function importAmex(text){
+    text=String(text||'').replace(/^﻿/,'');
+    const first=text.split('\n')[0]||'';
+    const all=parseCsv(text,(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',');
+    let hi=all.findIndex(r=>r.some(x=>/^(datum|date)$/i.test(x.trim()))&&r.some(x=>/^(betrag|amount)/i.test(x.trim())));
+    if(hi<0)return {err:'Das sieht nicht nach einem Amex-Export aus. Erwartet werden die Spalten Datum, Beschreibung und Betrag.'};
+    const h=all[hi].map(x=>x.trim().toLowerCase()),col=re=>h.findIndex(x=>re.test(x));
+    const ci={d:col(/^(datum|date)$/),b:col(/^(beschreibung|description)$/),a:col(/^(betrag|amount)/),h:col(/karteninhaber|card ?member/),k:col(/konto|account/),r:col(/^(referenz|reference)/)};
+    if(ci.d<0||ci.b<0||ci.a<0)return {err:'Spalten Datum, Beschreibung oder Betrag fehlen.'};
+    const body=all.slice(hi+1).filter(r=>r.length>ci.a&&r[ci.d]&&r[ci.d].trim());
+    const dp=body.map(r=>r[ci.d].trim().split(/[\/.\-]/));
+    const iso=/^\d{4}$/.test((dp[0]||[])[0]||'');
+    const mFirst=!iso&&dp.some(x=>+x[1]>12)&&!dp.some(x=>+x[0]>12);
+    const toD=x=>{if(iso)return x[0]+'-'+x[1].padStart(2,'0')+'-'+x[2].padStart(2,'0');const dd=mFirst?x[1]:x[0],mm=mFirst?x[0]:x[1];let y=x[2]||'';if(y.length===2)y='20'+y;return y+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');};
+    const amt=v=>{let x=String(v||'').replace(/\s|€|'/g,'').replace('−','-');if(/,\d{1,2}$/.test(x))x=x.replace(/\./g,'').replace(',','.');else if(/\.\d{1,2}$/.test(x))x=x.replace(/,/g,'');return Number(x);};
+    const own=(DB('amex')||[]),have=new Set(own.map(r=>r.id)),seen={},rows=[];
+    let main='';if(ci.h>=0){const c={};body.forEach(r=>{const x=(r[ci.h]||'').trim();c[x]=(c[x]||0)+1;});main=(Object.entries(c).find(([k])=>/saggau/i.test(k))||Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||[''])[0];}
+    body.forEach(r=>{
+      const d=toD(dp[body.indexOf(r)]),a=amt(r[ci.a]),raw=(r[ci.b]||'').trim();
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!isFinite(a)||!raw)return;
+      const parts=raw.split(/\s{2,}/),n=parts[0].trim(),c=parts.slice(1).join(' ').trim();
+      const hold=ci.h>=0?(r[ci.h]||'').trim():'';
+      const pay=a<0&&AXPAY.test(raw)||/rücklastschrift|ruecklastschrift/i.test(raw);
+      const base=d+'|'+a.toFixed(2)+'|'+raw.toLowerCase()+'|'+hold.toLowerCase();
+      seen[base]=(seen[base]||0)+1;
+      const ref=ci.r>=0?(r[ci.r]||'').replace(/['\s]/g,''):'';
+      let hsh=0;const str=base+'#'+seen[base];for(let i=0;i<str.length;i++)hsh=(hsh*31+str.charCodeAt(i))|0;
+      const id='ax-'+(ref||d.replace(/-/g,'')+'-'+(hsh>>>0).toString(36));
+      const o={id,d,a:Math.round(a*100)/100,n,c};
+      if(hold&&main&&hold!==main)o.h=hold.replace(/\b([A-ZÄÖÜ])([A-ZÄÖÜ]+)\b/g,(m,x,y)=>x+y.toLowerCase());
+      if(pay)o.pay=1;
+      rows.push(o);
+    });
+    if(!rows.length)return {err:'In der Datei wurden keine Umsätze gefunden.'};
+    const add=rows.filter(r=>!have.has(r.id)),ch=rows.filter(r=>!r.pay);
+    const ds=rows.map(r=>r.d).sort();
+    return {rows,add,dup:rows.length-add.length,from:ds[0],to:ds[ds.length-1],n:ch.length,sum:ch.reduce((s,r)=>s+r.a,0),newN:add.filter(r=>!r.pay).length};
+  }
+  function importAmexFile(inp){
+    const f=inp&&inp.files&&inp.files[0];if(!f)return;
+    const go=text=>{
+      const r=importAmex(text);inp.value='';
+      if(r.err){if(typeof toast==='function')toast(r.err,'error');return;}
+      const fd=x=>new Date(x+'T12:00').toLocaleDateString('de-DE');
+      if(!r.add.length){if(typeof toast==='function')toast('Alle '+r.n+' Umsätze sind schon da','success');return;}
+      if(!confirm(`Amex-Export vom ${fd(r.from)} bis ${fd(r.to)}\n\n${r.newN} neue Umsätze${r.dup?` (${r.dup} schon vorhanden)`:''}\nZusammen in der Datei: ${eur(r.sum,2)}\n\nDie Amex-Abbuchungen auf N26 zählen für diesen Zeitraum dann nicht mehr als Ausgabe. Importieren?`))return;
+      SET('amex',[...DB('amex'),...r.add]);syncAx();
+      const rr=DBo('rules');if(rr.amexSnooze){delete rr.amexSnooze;SET('rules',rr);}
+      if(typeof toast==='function')toast(r.newN+' Amex-Umsätze übernommen','success');
+      if(typeof showView==='function'&&typeof currentView!=='undefined')showView(currentView);
+    };
+    const rd=new FileReader();
+    rd.onload=()=>{const t=String(rd.result||'');if(t.includes('�')){const r2=new FileReader();r2.onload=()=>go(String(r2.result||''));r2.readAsText(f,'windows-1252');}else go(t);};
+    rd.readAsText(f,'utf-8');
+  }
+  const amexBtn=(label,cls)=>`<label class="${cls||'btn btn-ghost btn-sm'}" style="cursor:pointer;text-transform:none;letter-spacing:0">${label||'Amex-CSV hochladen'}<input type="file" accept=".csv,text/csv" style="display:none" onchange="BF.importAmexFile(this)"></label>`;
+  /* Erinnerung: ab dem 1. eines Monats, solange für den Vormonat keine Amex-Umsätze da sind */
+  function amexDue(){
+    const now=new Date(),pm=new Date(now.getFullYear(),now.getMonth()-1,1),k=pm.getFullYear()+'-'+String(pm.getMonth()+1).padStart(2,'0');
+    const ck=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+    if(amexInfo().months.has(k)||(DBo('rules').amexSnooze===ck))return null;
+    return pm.toLocaleDateString('de-DE',{month:'long'});
+  }
+  function amexSnooze(){const r=DBo('rules'),n=new Date();r.amexSnooze=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');SET('rules',r);paintHome();}
+  function clearAmex(){if(!confirm('Alle importierten Amex-Umsätze entfernen? Die Amex-Abbuchungen auf N26 zählen dann wieder als Ausgabe.'))return;SET('amex',[]);syncAx();if(typeof toast==='function')toast('Amex-Umsätze entfernt','success');paintConn();}
 
   /* ---------- Kennzahlen ---------- */
   function assets(){return (DB('assets')||[]).filter(a=>a&&!a.deleted).map(a=>a.kind==='sachwert'&&Number(a.dep)>0&&a.since?{...a,value:assetVal(a)}:a);}
@@ -4530,15 +4626,14 @@ const BF=(()=>{
     const things=A.filter(a=>a.kind==='sachwert').reduce((s,a)=>s+(Number(a.value)||0),0);
     const debts=A.filter(a=>a.kind==='schuld').reduce((s,a)=>s+(Number(a.value)||0),0);
     const recv=openInvoices().reduce((s,d)=>s+Number(d.total||0),0);
-    const gross=banks+depot+things; // offene Rechnungen zählen erst, wenn das Geld da ist
+    const gross=banks+depot; // offene Rechnungen und Sachwerte zählen nicht mit
     return {banks,depot,things,debts,recv,gross,net:gross-debts};
   }
-  /* Verlauf: Kontostände rückwärts aus den Buchungen, Sachwerte mit Wertverlust, manuelle Werte konstant */
+  /* Verlauf: Kontostände rückwärts aus den Buchungen, Depot und Schulden konstant */
   function netAt(ts,T){
-    const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')&&!isDepotTx(t)&&!isStock(t)&&!isAssetTx(t)).reduce((s,t)=>s+t.amount,0);
+    const later=tx.filter(t=>isEur(t)&&day(t.booked_at)>ts&&(t.source==='n26'||t.account==='wise:EUR')&&!isDepotTx(t)&&!isStock(t)).reduce((s,t)=>s+t.amount,0);
     const banks=T.banks-later;
-    const things=(DB('assets')||[]).filter(a=>a&&!a.deleted&&a.kind==='sachwert').reduce((s,a)=>s+assetVal(a,ts),0);
-    return banks+T.depot+things-T.debts;
+    return banks+T.depot-T.debts;
   }
   let monP='m';
   function month(){
@@ -4572,7 +4667,6 @@ const BF=(()=>{
     const A0=assets(),fa=k=>A0.find(a=>a.kind===k);
     const sp=[['Konten',eur(T.banks),"BF.openAcc('"+((bankParts()[0]||{}).key||'')+"')"]];
     if(T.depot)sp.push(['Investments',eur(T.depot),"BF.openAcc('a:"+fa('depot').id+"')"]);
-    if(T.things)sp.push(['Sachwerte',eur(T.things),"BF.openAcc('a:"+fa('sachwert').id+"')"]);
     sp.push(['Schulden',T.debts?'− '+eur(T.debts):'0 €',fa('schuld')?"BF.openAcc('a:"+fa('schuld').id+"')":"showView('konten')",T.debts?'neg':'']);
     $('nw-split').innerHTML=sp.map(x=>`<button type="button" onclick="${x[2]}">${x[0]}<b class="num ${x[3]||''}">${x[1]}</b></button>`).join('');
     // Veränderung 30 Tage
@@ -4595,11 +4689,12 @@ const BF=(()=>{
     h+=`<div class="grp"><div class="lbl">Konten</div>`+(banks.length?banks.map(b=>L(b.name,'',eur(b.value,2),'',"BF.openAcc('"+b.key+"')")).join(''):'<div class="empty">Noch keine Bank verbunden</div>')+'</div>';
     const dep=A.filter(a=>a.kind==='depot');
     h+=`<div class="grp"><div class="lbl">Investments</div>`+(dep.length?dep.map(a=>L(a.name,a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'',eur(a.value,2),'',"BF.openAcc('a:"+a.id+"')")).join(''):'<div class="empty">Noch kein Depot erfasst</div>')+'</div>';
-    const oi=openInvoices(),th=A.filter(a=>a.kind==='sachwert');
-    h+=`<div class="grp"><div class="lbl">Sachwerte</div>`+(th.length?'':'<div class="empty">Noch keine Sachwerte erfasst</div>')+th.map(a=>L(a.name,Number(a.dep)>0?'abzgl. Wertverlust':'',eur(a.value,2),'',"BF.openAcc('a:"+a.id+"')")).join('')+'</div>';
+    const oi=openInvoices(),AI=amexInfo();
     const dbt=A.filter(a=>a.kind==='schuld');
-    h+=`<div class="grp"><div class="lbl">Schulden</div>`+(dbt.length?dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg',"BF.openAcc('a:"+a.id+"')")).join(''):L('Amex Kreditkarte','noch nicht verbunden','–'))+'</div>';
+    h+=`<div class="grp"><div class="lbl">Schulden</div>`+(dbt.length?dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg',"BF.openAcc('a:"+a.id+"')")).join(''):L('Amex Kreditkarte',AI.n?'Umsätze bis '+new Date(AI.last+'T12:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'per CSV-Export','',"",'BF.openAcc(\'amex\')'))+'</div>';
     $('where-body').innerHTML=h;
+    const due=amexDue();
+    $('home-amex').innerHTML=due?`<div class="fcard ax-due"><div><b>Amex-Umsätze für ${due} hochladen</b><div class="muted" style="font-size:13px">Den CSV-Export aus der Amex-App oder von americanexpress.de hier hochladen. Die App ordnet alles automatisch zu.</div></div><div class="ax-act">${amexBtn('CSV hochladen','btn btn-primary btn-sm')}<button type="button" class="btn btn-ghost btn-sm" onclick="BF.amexSnooze()">Später</button></div></div>`:'';
     // Monat
     const M=month();
     $('mon-title').textContent=M.name.charAt(0).toUpperCase()+M.name.slice(1);
@@ -4669,8 +4764,9 @@ const BF=(()=>{
     const item=(id,t,s,v,dot,neg)=>`<button type="button" class="kitem${selAcc===id?' sel':''}" data-k="${esc(id)}"><div><div class="t">${esc(t)}</div><div class="s">${dot?`<span class="dot${dot==='off'?' off':''}"></span>`:''}${esc(s)}</div></div><span class="v num${neg?' neg':''}">${v}</span></button>`;
     let h='<div class="lbl">Bankkonten</div>';
     h+=banks.map(b=>item(b.key,b.name,(b.ok?'synchron '+ago(b.at):'Fehler'),eur(b.value,2),b.ok?'on':'off')).join('')||'<div class="empty">Noch keine Bank verbunden</div>';
+    {const I=amexInfo();h+='<div class="lbl" style="margin-top:8px">Kreditkarte</div>'+item('amex','American Express',I.n?'Umsätze bis '+new Date(I.last+'T12:00').toLocaleDateString('de-DE'):'per CSV-Export',I.n?I.n+' Umsätze':'–',I.n?'on':'off');}
     const grp=(kind,title)=>{const xs=A.filter(a=>a.kind===kind);return `<div class="lbl" style="margin-top:8px">${title}</div>`+(xs.length?xs.map(a=>item('a:'+a.id,a.name,'manuell · '+(a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE'):''),(kind==='schuld'?'− ':'')+eur(a.value,2),null,kind==='schuld')).join(''):`<div class="empty">Noch nichts erfasst</div>`);};
-    h+=grp('depot','Investments')+grp('sachwert','Sachwerte')+grp('schuld','Schulden');
+    h+=grp('depot','Investments')+grp('sachwert','Sachwerte · zählen nicht zum Gesamtvermögen')+grp('schuld','Schulden');
     list.innerHTML=h;
     if(!selAcc)selAcc=banks[0]?banks[0].key:(A[0]?'a:'+A[0].id:null);
     paintDetail();
@@ -4680,7 +4776,16 @@ const BF=(()=>{
     const el=document.getElementById('k-detail');if(!el)return;
     const A=assets();
     let h='';
-    if(selAcc==='wise'||selAcc==='n26'){
+    if(selAcc==='amex'){
+      const I=amexInfo(),mine=tx.filter(t=>t.source==='amex'),y0=new Date(new Date().getFullYear(),0,1).getTime();
+      const yr=-mine.filter(t=>day(t.booked_at)>=y0).reduce((s,t)=>s+t.amount,0);
+      const m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),mo=-mine.filter(t=>day(t.booked_at)>=m0).reduce((s,t)=>s+t.amount,0);
+      const last=mine.slice(0,10).map(t=>`<div class="line"><div><div style="font-weight:600">${esc(t.counterparty)}</div><div class="muted" style="font-size:12px">${new Date(t.booked_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}${t.city?' · '+esc(t.city):''}${t.description?' · '+esc(t.description):''}</div></div><span class="num ${t.amount>0?'pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}</span></div>`).join('');
+      h=`<div class="row"><div><h2 style="font-size:18px">American Express</h2><div class="muted" style="font-size:13px;margin-top:2px">${I.n?`${I.n} Umsätze vom ${new Date(I.first+'T12:00').toLocaleDateString('de-DE')} bis ${new Date(I.last+'T12:00').toLocaleDateString('de-DE')}`:'Noch keine Umsätze importiert'}</div></div>${amexBtn()}</div>
+        <div class="ktiles"><div class="finset"><small class="muted">Diesen Monat</small><b class="num">${eur(mo,2)}</b></div><div class="finset"><small class="muted">Seit Januar</small><b class="num">${eur(yr,2)}</b></div></div>
+        <div class="muted" style="font-size:13px;line-height:1.5">Amex hat für deutsche Karten keine Schnittstelle. Lade einmal im Monat den CSV-Export hoch (Amex-App oder americanexpress.de → Umsätze → Herunterladen → CSV). Ein Jahresexport geht auch, doppelte Umsätze werden erkannt. Sobald ein Zeitraum importiert ist, zählt die Amex-Abbuchung auf N26 nur noch als Begleichung der Karte.</div>
+        <h2 style="margin-top:18px">Letzte Umsätze</h2>${last||'<div class="empty">Keine Umsätze</div>'}`;
+    }else if(selAcc==='wise'||selAcc==='n26'){
       const st=state[selAcc]||{};
       const mine=tx.filter(t=>t.source===selAcc);
       const ein=mine.filter(t=>t.amount>0&&isEur(t)&&!internal(t)&&day(t.booked_at)>=new Date(new Date().getFullYear(),0,1).getTime()).reduce((s,t)=>s+t.amount,0);
@@ -4755,7 +4860,10 @@ const BF=(()=>{
         <div class="ctiles">${t('Letzter Abruf',ago(n.last_ok))}${t('Rhythmus','2× täglich (7 und 19 Uhr)')}${t('Freigabe bis',until?until.toLocaleDateString('de-DE')+(daysLeft!=null&&daysLeft<=21?` <span class="neg">· noch ${daysLeft} Tage</span>`:''):'–')}</div>
         ${n.last_error?`<div class="neg" style="font-size:13px;margin-bottom:8px">${esc(n.last_error)}</div>`:''}
         <div class="muted" style="font-size:12px;line-height:1.5">Aktien- und Krypto-Buchungen über N26 erkennt die App automatisch als Investment, MoneyBeams als Überweisungen. Manche Namen liefert die Schnittstelle nicht, die ergänzt ein CSV-Export aus der N26-Web-App: ${csvBtn()}</div></div>
-      <div class="fcard"><div class="row"><div><h2>American Express</h2><div class="muted" style="font-size:13px">Kreditkarte Deutschland · keine Schnittstelle für deutsche Amex-Karten · die monatliche Abrechnung über N26 zählt als eine Ausgabe</div></div>${pill(false)}</div></div>
+      ${(()=>{const I=amexInfo();return `<div class="fcard"><div class="row"><div><h2>American Express</h2><div class="muted" style="font-size:13px">Kreditkarte Deutschland · Umsätze per CSV-Export, da Amex für deutsche Karten keine Schnittstelle hat</div></div>${I.n?'<span class="pill ok"><span class="dot"></span>Importiert</span>':'<span class="pill off">Noch nichts importiert</span>'}</div>
+        <div class="ctiles">${t('Umsätze',I.n||'–')}${t('Zeitraum',I.n?new Date(I.first+'T12:00').toLocaleDateString('de-DE',{month:'short',year:'numeric'})+' – '+new Date(I.last+'T12:00').toLocaleDateString('de-DE'):'–')}${t('Erinnerung','ab dem 1. für den Vormonat')}</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${amexBtn('Amex-CSV hochladen','btn btn-primary btn-sm')}${I.n?'<button type="button" class="lnk" style="font-size:12px" onclick="BF.clearAmex()">Alle Amex-Umsätze entfernen</button>':''}</div>
+        <div class="muted" style="font-size:12px;line-height:1.5;margin-top:10px">Export: Amex-App oder americanexpress.de → Umsätze → Herunterladen → CSV. Monats- oder Jahresdatei, doppelte Umsätze werden erkannt. Für importierte Zeiträume zählt die Amex-Abbuchung auf N26 nicht mehr als Ausgabe, sondern die einzelnen Umsätze.</div></div>`;})()}
       <div class="fcard"><div class="row"><div><h2 style="font-size:14px">Rechnungen automatisch als bezahlt markieren</h2><div class="muted" style="font-size:13px;margin-top:4px">Aktiv · nur bei eindeutiger Zuordnung über Rechnungsnummer und Betrag</div></div><span class="pill ok">An</span></div></div>
       <div><button type="button" class="btn btn-ghost btn-sm" id="conn-sync" onclick="BF.syncNow()">Jetzt abrufen</button> <span class="muted" style="font-size:12px">N26 höchstens alle 6 Std. (Bank-Vorgabe)</span></div>`;
   }
@@ -4772,7 +4880,7 @@ const BF=(()=>{
   // nach dem Login einmal laden
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
-  return {load,openAcc,openInv,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;tx=t;loadedAt=Date.now();}}};
+  return {load,openAcc,openInv,importAmex,importAmexFile,amexBtn,amexSnooze,clearAmex,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;bank=t;tx=build();loadedAt=Date.now();},amexCovers,amexInfo}};
 })();
 // ?n26=ok aus der Adresszeile entfernen
 if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
@@ -4793,27 +4901,28 @@ const AN=(()=>{
   const CATS=[
     ['Amex-Abrechnung',/american express|\bamex\b/i],
     ['Steuern & Abgaben',/finanzamt|finanzkasse|^amt |^stadt [a-zäöü]+ |bundeskasse|steuerverwaltung|rundfunk|beitragsservice|\birs\b|franchise tax/i],
-    ['Versicherungen',/versicherung|allianz|\bhuk\b|\baxa\b|\bergo\b|april international|signal iduna|generali|debeka|barmenia|hansemerkur|continentale|europa verbund|krankenkasse|\baok\b|barmer|\bdak\b|insurance/i],
+    ['Versicherungen',/hepster|versicherung|allianz|\bhuk\b|\baxa\b|\bergo\b|april international|signal iduna|generali|debeka|barmenia|hansemerkur|continentale|europa verbund|krankenkasse|\baok\b|barmer|\bdak\b|insurance/i],
     ['Wohnen & Energie',/miete|vermieter|hausverwaltung|garagenmax|stellplatz|selfstorage|lagerraum|stadtwerke(?! verkehr)|mainova|strom|energie|\be\.?on\b|vattenfall/i],
     ['Telefon & Internet',/telekom|vodafone|\bo2\b|telefonica|1&1|1und1|congstar|fraenk/i],
-    ['Software & Abos',/adobe|google|spotify|netflix|frame\.io|dropbox|apple\.com|itunes|icloud|openai|chatgpt|claude\.ai|anthropic|lemsqzy|framebird|notion|microsoft|github|vimeo|youtube|figma|canva|squarespace|\bwix\b|supabase|disney|prime video|audible|patreon|envato|artlist|musicbed|epidemic|substack|name-?cheap|domainfactory|paddle\.net|payhip|cosmic\.is/i],
+    ['Software & Abos',/higgsfield|milanote|hola\.org|hola vpn|adobe|google|spotify|netflix|frame\.io|dropbox|apple\.com|itunes|icloud|openai|chatgpt|claude\.ai|anthropic|lemsqzy|framebird|notion|microsoft|github|vimeo|youtube|figma|canva|squarespace|\bwix\b|supabase|disney|prime video|audible|patreon|envato|artlist|musicbed|epidemic|substack|name-?cheap|domainfactory|paddle\.net|payhip|cosmic\.is/i],
     ['Equipment & Technik',/teltec|b&h|bhphoto|smallrig|røde|\brode\b|\bsony\b|\bdji\b|apple store|calumet|foto ?koch|adorama|thomann|cyberport|media ?markt|saturn|tilta|blackmagic|sennheiser|aputure|nanlite|peak design|sandisk|gopro|hasselblad|vespid|tamron|kameraexpr|coolblue|nimmfilm|kamerahaus|km camera|b ?_ ?h photo|film lab|film speed lab|andec film|safelight|frame set|foto leistenschneider/i],
-    ['Fahrzeug & Mobilität',/\bshell\b|\baral\b|\besso\b|totalenergies|\bjet\b|tankstelle|\bagip\b|garagenmax|parkhaus|parken|parking|louis motorrad|polo motorrad|yamaha|\badac\b|\bkfz\b|werkstatt|reifen|land rover|\bsixt\b|share now|\btier\b|\blime\b|\bbolt\b|\buber\b(?! eats)|taxi|db vertrieb|deutsche bahn|\bbahn\b|\brmv\b|\bvgf\b|free2move|miles mobility|\bemmy\b|citibik|omny|mta\*|nyct|\btfl\b|\bratp\b|\bbvg\b|s-bahn|sncf|stadtwerke verkehr|curb nyc|escota|asfinag|traforo|easypark|chevron|exxon|maverik|conoco|phillips 66|^total\b|total service|\beni \d|dyneff|\bavia\b|tamoil|\bhem\b|cepsa|moeve|rumag|hessol|lanfer energie|\bbp\b|autoteile|car wash|maxwash|tas bockenem|raststätte|raststaette|rastanlage|tank ?\+ ?rast/i],
-    ['Reisen',/lufthan|eurowings|ryanair|condor|easyjet|airline|airways|air france|\bklm\b|airbnb|booking\.com|hotel|hostel|expedia|flixbus|roadsurfer|united\d|british a|air europ|holafly|immigration|visa tanza|blue tomato|hoteltonight|\bkoa\b|lodge|airalo|esta appl|ecitizen|ukvi|luggagehero|eurostar|unitedo?\d|aer palma|fraport|hamadryade/i],
-    ['Restaurants & Cafés',/restaurant|ristorante|pizzeria|pizza|\bcafe\b|café|caffe|coffee|kaffee|starbucks|espresso|bagel|burrito|ramen|sushi|\bkfc\b|mcdonald|burger|bistro|brasserie|bakery|\bbake\b|boulangerie|patisserie|bäckerei|baeckerei|backwerk|crobag|ditsch|kitchen|\bgrill\b|tapas|\bbar\b|\bpub\b|gaststätte|gaststaette|taverne|osteria|trattoria|\bdeli\b|smoothie|boba|\btea\b|crepe|pancake|\bwok\b|chicken|kebab|döner|imbiss|lieferando|wolt|uber eats|deliveroo|eatery|\bpie\b|taco|noodle|izakaya|lucille|white hart|shillelagh|drury|best worscht|epi d ?or|frat pack|bao_?s house|realamen|takesan|takumi|otakara|kiki s|matchaful|tiger sugar|xian famous|venchi|mr\.? coco|minibar|kuchentischlerei|haagen|ijsboutique|prost mahlzeit|le depanneur|alvin|bozar|le khedive|pepite|hubsy|olympic|le bantry|l'olympic/i],
-    ['Freizeit & Kultur',/kino|kinopolis|cinestar|cinema|eventim|museum|film forum|theater|theatre|\bspa\b|vabali|schwimm|hallenbad|bergbahn|schilthorn|lauterbrunnen|recreation\.gov|bearizona|navajo|\bzoo\b|concert|tickets|dance|pro danse|chess\.com|federacio aeria|lotto|bowling|klettern|bouldern/i],
+    ['Fahrzeug & Mobilität',/felyx|\byego\b|berliner verkehrs|\bavis\b|avisbudget|europcar|mietwagen|autoverm|3cpayment\*\d|\baral\b|\besso\b|totalenergies|\bjet\b|tankstelle|\bagip\b|garagenmax|parkhaus|parken|parking|louis motorrad|polo motorrad|yamaha|\badac\b|\bkfz\b|werkstatt|reifen|land rover|\bsixt\b|share now|\btier\b|\blime\b|\bbolt\b|\buber\b(?! eats)|taxi|db vertrieb|deutsche bahn|\bbahn\b|\brmv\b|\bvgf\b|free2move|miles mobility|\bemmy\b|citibik|omny|mta\*|nyct|\btfl\b|\bratp\b|\bbvg\b|s-bahn|sncf|stadtwerke verkehr|curb nyc|escota|asfinag|traforo|easypark|chevron|exxon|maverik|conoco|phillips 66|^total\b|total service|\beni \d|dyneff|\bavia\b|tamoil|\bhem\b|cepsa|moeve|rumag|hessol|lanfer energie|\bbp\b|autoteile|car wash|maxwash|tas bockenem|raststätte|raststaette|rastanlage|tank ?\+ ?rast/i],
+    ['Reisen',/finnair|delta air|air ?lines|avianca|vueling|trip\.com|hilton|accor|scandic|blueground|\bomio\b|lodge|\brent paris|lufthan|eurowings|ryanair|condor|easyjet|airline|airways|air france|\bklm\b|airbnb|booking\.com|hotel|hostel|expedia|flixbus|roadsurfer|united\d|british a|air europ|holafly|immigration|visa tanza|blue tomato|hoteltonight|\bkoa\b|lodge|airalo|esta appl|ecitizen|ukvi|luggagehero|eurostar|unitedo?\d|aer palma|fraport|hamadryade/i],
+    ['Restaurants & Cafés',/la saliere|terra madre|lanzhou|ristorante|pizzeria|pizza|\bcafe\b|café|caffe|coffee|kaffee|starbucks|espresso|bagel|burrito|ramen|sushi|\bkfc\b|mcdonald|burger|bistro|brasserie|bakery|\bbake\b|boulangerie|patisserie|bäckerei|baeckerei|backwerk|crobag|ditsch|kitchen|\bgrill\b|tapas|\bbar\b|\bpub\b|gaststätte|gaststaette|taverne|osteria|trattoria|\bdeli\b|smoothie|boba|\btea\b|crepe|pancake|\bwok\b|chicken|kebab|döner|imbiss|lieferando|wolt|uber eats|deliveroo|eatery|\bpie\b|taco|noodle|izakaya|lucille|white hart|shillelagh|drury|best worscht|epi d ?or|frat pack|bao_?s house|realamen|takesan|takumi|otakara|kiki s|matchaful|tiger sugar|xian famous|venchi|mr\.? coco|minibar|kuchentischlerei|haagen|ijsboutique|prost mahlzeit|le depanneur|alvin|bozar|le khedive|pepite|hubsy|olympic|le bantry|l'olympic/i],
+    ['Freizeit & Kultur',/therme|kinopolis|cinestar|cinema|eventim|museum|film forum|theater|theatre|\bspa\b|vabali|schwimm|hallenbad|bergbahn|schilthorn|lauterbrunnen|recreation\.gov|bearizona|navajo|\bzoo\b|concert|tickets|dance|pro danse|chess\.com|federacio aeria|lotto|bowling|klettern|bouldern/i],
     ['Essen & Alltag',/\brewe\b|edeka|\baldi\b|\blidl\b|\bpenny\b|\bnetto\b|\bdm\b|dm-drogerie|rossmann|alnatura|kaufland|tegut|denns|restaurant|ristorante|pizzeria|\bcafe\b|café|coffee|starbucks|lieferando|wolt|uber eats|mcdonald|burger|bäckerei|baeckerei|backhaus|kiosk|supermarkt|monoprix|carrefour|market\b|spar\b|e ?center|\bedk\*|franprix|intermarche|leclerc|\bcoop\b|migros|migrolino|marché|k-supermarket|s-market|waitrose|tesco|sainsbury|wholefds|whole foods|trader joe|\btarget\b|ross stor|cvs\/pharmacy|walgreens|key food|met fresh|bravo supermarket|corner grocers|fresh 2 go|freshco|mueller|müller|\bnorma\b|hiper|mpreis|\bvival\b|7-eleven|alepa|dottenfelder|distriben|distri mvm|richmann|vogelsbergbaecker|steinecke|stadtbäckerei|budni|mueller santanyi/i],
-    ['Gesundheit & Sport',/classpass|urban sports|fitness|apotheke|\barzt\b|praxis|mcfit|skydive|fallschirm|decathlon|hospital|ärzte|aerzte|laserzentrum|\bdr\.\s|health center|lentiamo|pharmac|apotheke/i],
-    ['Shopping',/amazon|amzn|zalando|\botto\b|\bebay\b|\bikea\b|h&m|uniqlo|\bzara\b|about you|kleinanzeigen|^sp\s|weekday|urban outfitters|snipes|\bnike|adidas|steve madden|scuffers|schuh|second life|jaded|self edge|boutique|2nd street|l echoppe|vinted|etsy|bijou brigitte|\bfnac\b|thalia|hugendubel|bücher|buecher|\bmuji\b|manufactum|douglas|aesop|globetrotter|sport ?scheck|bauhaus|hornbach|\bikea\b|idee\.creativ|boesner|wolle|stoff|knitwear|apparel|clothing|fabrics|helly|concrete matter|reloved|ancora|best buy|outdoor interlaken|base sport|canyon bicycles|søstrene|sostrene|samt _ sonders|wh smith|lagardère|lagardere|mintpublishing|ccv\*/i],
+    ['Gesundheit & Sport',/shop ?apothek|urban sports|fitness|apotheke|\barzt\b|praxis|mcfit|skydive|fallschirm|decathlon|hospital|ärzte|aerzte|laserzentrum|\bdr\.\s|health center|lentiamo|pharmac|apotheke/i],
+    ['Shopping',/rimowa|showroom|\betam\b|hennes|vintage|amzn|zalando|\botto\b|\bebay\b|\bikea\b|h&m|uniqlo|\bzara\b|about you|kleinanzeigen|^sp\s|weekday|urban outfitters|snipes|\bnike|adidas|steve madden|scuffers|schuh|second life|jaded|self edge|boutique|2nd street|l echoppe|vinted|etsy|bijou brigitte|\bfnac\b|thalia|hugendubel|bücher|buecher|\bmuji\b|manufactum|douglas|aesop|globetrotter|sport ?scheck|bauhaus|hornbach|\bikea\b|idee\.creativ|boesner|wolle|stoff|knitwear|apparel|clothing|fabrics|helly|concrete matter|reloved|ancora|best buy|outdoor interlaken|base sport|canyon bicycles|søstrene|sostrene|samt _ sonders|wh smith|lagardère|lagardere|mintpublishing|ccv\*/i],
     ['Bargeld',/geldautomat|\batm\b|bargeld|cash26|cash services|cash point|0point cash/i],
-    ['Bankgebühren',/gebühr für|kontoführung|bank fee/i],
+    ['Bankgebühren',/gebühr für|gebühren für|monatsgebühr|jahresgebühr|kontoführung|bank fee/i],
     ['Krypto',/mercuryo|coinbase|kraken|binance|bitpanda/i]
   ];
   const EXTRA=['Crew & Freelancer','Überweisungen an Personen','Ohne Empfänger','Sonstiges'];
   const allCats=()=>{const own=Object.keys((R().cats)||{});return CATS.map(c=>c[0]).concat(own.filter(c=>!CATS.some(x=>x[0]===c)&&!EXTRA.includes(c)),EXTRA);};
   /* Wise liefert bei Kartenzahlungen die Händlerkategorie der Kartenfirmen (MCC-Bezeichnung) */
   const WCAT=[['Restaurants & Cafés',/eating|restaurant|fast food|bar|tavern|bakeries|caterer|drinking/i],['Essen & Alltag',/grocery|supermarket|convenience|food store|drug store|cosmetic|dairy|candy|freezer/i],['Gesundheit & Sport',/pharmac|medical|doctor|dentist|hospital|health|optic|fitness|athletic/i],['Fahrzeug & Mobilität',/service station|fuel|automotive|parking|toll|taxi|limousine|transit|commuter|railroad|bus line|car rental|transportation|car wash|tire/i],['Reisen',/airline|air carrier|lodging|hotel|motel|travel agenc|resort|timeshare|campground/i],['Equipment & Technik',/camera|photographic|electronic|computer(?! software)|music store/i],['Software & Abos',/software|digital good|subscription|streaming|cable|information retrieval/i],['Telefon & Internet',/telecom/i],['Shopping',/clothing|apparel|shoe|department|sporting|book|gift|furniture|hardware|variety|discount|retail|merchandise|jewel|florist|craft|hobby/i],['Freizeit & Kultur',/recreation|amusement|theat|movie|museum|tourist|entertainment|ticket/i],['Bargeld',/\batm\b|cash|financial institution/i],['Versicherungen',/insurance/i]];
-  const isCard=t=>t.source==='wise'?/CARD/.test(t.kind||''):/POSD|CWDL|UPCT/.test(t.sub||'');
+  const isCard=t=>t.source==='amex'?true:t.source==='wise'?/CARD/.test(t.kind||''):/POSD|CWDL|UPCT/.test(t.sub||'');
+  const srcN=t=>t.source==='wise'?'Wise':t.source==='amex'?'Amex'+(t.description?' · '+t.description:''):'N26';
   const COMPANY=/\b(gmbh|ag|ug|ltd|limited|inc|llc|gbr|kg|e\.k|s\.a|sa|bv|n\.v|plc|co)\b/i;
   let rc={raw:null,r:null};
   const rules=()=>{const raw=localStorage.getItem('bs_rules')||'';if(raw!==rc.raw){const r=DBo('rules');r.cat=r.cat||{};r.fixNo=r.fixNo||{};r.ok=r.ok||{};rc={raw,r};}return JSON.parse(JSON.stringify(rc.r));};
@@ -4906,7 +5015,7 @@ const AN=(()=>{
       if(yes[k]){ // von dir als Fixkosten markiert: typischer Monatsbetrag = Median der Abbuchungen
         const a=list.map(t=>Math.abs(t.amount)).sort((x,y)=>x-y),lastT=list[list.length-1];
         const curM=now.getFullYear()*12+now.getMonth(),lastM=dt(lastT).getFullYear()*12+dt(lastT).getMonth();
-        res.push({key:k,name:fn[k]||name(lastT),orig:name(lastT),cat:cat(lastT),amt:a[Math.floor(a.length/2)],chg:0,since:'',day:dt(lastT).getDate(),src:lastT.source==='wise'?'Wise':'N26',months:mk.size,paidNow:lastM===curM,manual:true});
+        res.push({key:k,name:fn[k]||name(lastT),orig:name(lastT),cat:cat(lastT),amt:a[Math.floor(a.length/2)],chg:0,since:'',day:dt(lastT).getDate(),src:srcN(lastT),months:mk.size,paidNow:lastM===curM,manual:true});
         return;
       }
       if(mk.size<3||list.length>mk.size*1.5)return;
@@ -4917,7 +5026,7 @@ const AN=(()=>{
       const curM=now.getFullYear()*12+now.getMonth(),lastM=dt(lastT).getFullYear()*12+dt(lastT).getMonth();
       if(curM-lastM>2)return; // seit über zwei Monaten nicht mehr abgebucht → beendet
       const amt=Math.abs(lastT.amount),chg=prev?amt-Math.abs(prev.amount):0;
-      res.push({key:k,name:fn[k]||name(lastT),orig:name(lastT),cat:cat(lastT),amt,chg:Math.abs(chg)>=0.5?chg:0,since:Math.abs(chg)>=0.5?MON[dt(lastT).getMonth()]:'',day:dt(lastT).getDate(),src:lastT.source==='wise'?'Wise':lastT.source==='amex'?'Amex':'N26',months:mk.size,
+      res.push({key:k,name:fn[k]||name(lastT),orig:name(lastT),cat:cat(lastT),amt,chg:Math.abs(chg)>=0.5?chg:0,since:Math.abs(chg)>=0.5?MON[dt(lastT).getMonth()]:'',day:dt(lastT).getDate(),src:srcN(lastT),months:mk.size,
         paidNow:lastM===curM});
     });
     return res.sort((a,b)=>b.amt-a.amt);
@@ -5121,7 +5230,7 @@ const AN=(()=>{
     const inn=list.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0),out=list.filter(t=>t.amount<0).reduce((s,t)=>s-t.amount,0);
     const docs=DB('docs').filter(d=>d.type!=='estimate'&&Number(d.total)>0);
     const fd=t=>dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
-    const acc=t=>{const x=(t.account||'').match(/·(\d{4})\s*$/);return x?'N26 ·'+x[1]:t.source==='wise'?'Wise':'N26';};
+    const acc=t=>{const x=(t.account||'').match(/·(\d{4})\s*$/);return x?'N26 ·'+x[1]:srcN(t);};
     const art=t=>(t.sub==='BOOK'?'N26-interne Buchung':t.sub==='ESCT'?'SEPA-Überweisung':'Überweisung')+(t.amount<0?' raus':' rein');
     const hints=t=>{
       const a=Math.abs(t.amount),h=[];
@@ -5165,7 +5274,7 @@ const AN=(()=>{
         <label class="an-reinv"><input type="checkbox" data-reinv="${esc(selCat)}"${(R().reinv||{})[selCat]?' checked':''}> wird weiterberechnet <span class="muted">(zählt im Cashflow, nicht in der Spar-Übersicht)</span></label>
         <div class="an-tiles two">${tile(m!=null?MONL[m]:String(y),eur(sumO(list)))}${tile('Ø pro Monat '+y,eur(avgCat(selCat)))}</div>
         <div class="an-mini">${six.map(s=>`<div data-per="${s.y}-${s.m}" role="button" tabindex="0" title="${MONL[s.m]} ${s.y} öffnen"><i style="height:${Math.max(3,s.v/mx*60)}px" class="${s.cur?'cur':''}"></i><span>${s.l}</span></div>`).join('')}</div>
-        <div>${list.slice(0,40).map(t=>`<div class="line an-tx"><div><div style="font-weight:600">${esc(name(t))}</div><div class="muted" style="font-size:12px">${t.source==='wise'?'Wise':'N26'} · ${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</div></div><div class="an-txr"><span class="num${t.amount>0?' pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}${t.amount>0?' <small class="muted" style="font-weight:500">Erstattung</small>':''}</span><select data-k="${esc(key(t))}" data-n="${esc(name(t))}" aria-label="Kategorie">${opts(cat(t))}</select>${t.amount<=-200?`<button type="button" class="lnk an-asset" data-asset="${esc(t.id)}">→ Sachwert</button>`:''}</div></div>`).join('')||'<div class="empty">Keine Buchungen</div>'}</div>
+        <div>${list.slice(0,40).map(t=>`<div class="line an-tx"><div><div style="font-weight:600">${esc(name(t))}</div><div class="muted" style="font-size:12px">${srcN(t)} · ${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</div></div><div class="an-txr"><span class="num${t.amount>0?' pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}${t.amount>0?' <small class="muted" style="font-weight:500">Erstattung</small>':''}</span><select data-k="${esc(key(t))}" data-n="${esc(name(t))}" aria-label="Kategorie">${opts(cat(t))}</select>${t.amount<=-200?`<button type="button" class="lnk an-asset" data-asset="${esc(t.id)}">→ Sachwert</button>`:''}</div></div>`).join('')||'<div class="empty">Keine Buchungen</div>'}</div>
         <div class="muted an-hint">Falsch einsortiert? Kategorie ändern, die App merkt sich den Händler. Eine Anschaffung wie ein Motorrad oder eine Kamera machst du mit „→ Sachwert“ zu einem Teil deines Vermögens.</div></section>`;
     }
     return `<div class="an-grid"><section class="fcard ${selCat?'':'an-wide'}"><div class="lbl">Ausgaben ${m!=null?'im '+MONL[m]:y}</div>${head}
@@ -5228,7 +5337,7 @@ const AN=(()=>{
       ${(()=>{const inF=new Set(F.map(f=>f.key)),c={};T().filter(t=>t.amount<0&&real(t)&&dt(t)>=new Date(now.getFullYear()-1,now.getMonth(),1)).forEach(t=>{const k=fkey(t);if(inF.has(k))return;(c[k]=c[k]||{n:name(t),l:[]}).l.push(Math.abs(t.amount));});
         const opts=Object.entries(c).filter(([k,v])=>v.l.length>=2).sort((a,b)=>b[1].l.length-a[1].l.length).slice(0,60);
         return opts.length?`<div class="an-fadd"><label for="an-fadd" class="lbl">Fehlt ein Vertrag?</label><select id="an-fadd" data-fixadd="1"><option value="">Händler auswählen …</option>${opts.map(([k,v])=>{const a=v.l.slice().sort((x,y)=>x-y);return `<option value="${esc(k)}">${esc(v.n)} · ${v.l.length}× · typisch ${eur(a[Math.floor(a.length/2)],2)}</option>`;}).join('')}</select></div>`:'';})()}
-      <div class="muted an-hint">Erkannt wird, was mindestens drei Monate lang mit ähnlichem Betrag abgebucht wurde. Unregelmäßig abgebuchte Verträge fügst du oben selbst hinzu. Amex-Abos sind in der Amex-Abrechnung enthalten.</div></section>
+      <div class="muted an-hint">Erkannt wird, was mindestens drei Monate lang mit ähnlichem Betrag abgebucht wurde, auch über Amex, sobald die Umsätze importiert sind. Unregelmäßig abgebuchte Verträge fügst du oben selbst hinzu.</div></section>
       <div class="an-side"><section class="fcard"><div class="lbl">Fixkosten pro Monat</div><div class="an-big num">${eur(fsum,2)}</div><div class="muted" style="font-size:13px">${F.length} Vertr${F.length===1?'ag':'äge'} · ${eur(fsum*12)} im Jahr${avgOut?` · ${Math.round(fsum/avgOut*100)} % deiner Ausgaben`:''}</div></section>
       <section class="fcard"><div class="row"><h2>Noch fällig im ${MONL[now.getMonth()]}</h2><b class="num">${eur(due.reduce((s,f)=>s+f.amt,0),2)}</b></div>${due.map(f=>`<div class="line"><span>${String(f.day).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}. ${esc(f.name)}</span><span class="num">${eur(f.amt,2)}</span></div>`).join('')||'<div class="empty">Alles für diesen Monat ist schon abgebucht.</div>'}</section></div></div>`;
   }
