@@ -1026,7 +1026,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
       </div>
     </section>
     <section class="fcard home-todo" id="home-todo"></section>
-    <div class="home-mhead"><h2 id="mon-title">Dezember</h2><div class="nw-range" id="mon-range"><button data-p="m" class="active">Monat</button><button data-p="y">Jahr</button></div></div>
+    <div class="home-mhead"><h2 id="mon-title">Dezember</h2><div class="nw-range" id="mon-range"><button data-p="m" class="active">Monat</button><button data-p="y">Jahr</button><button data-p="py" hidden>Vorjahr</button></div></div>
     <div class="home-two"><section class="fcard hm-card" id="hm-b"></section><section class="fcard hm-card" id="hm-p"></section></div>
     <div class="home-two">
       <section class="fcard"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Alle</button></div><div class="oi-sum" id="home-open-sum"></div><div id="home-open"></div></section>
@@ -1054,7 +1054,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
   </div>
   <div class="view" id="view-analytics">
     <div class="an-tabs" id="an-tabs"><button data-t="cashflow" class="active">Überblick</button><button data-t="ausgaben">Kategorien</button><button data-t="fixkosten">Verträge</button></div>
-    <div class="page-header an-only"><div><div class="page-title">Analytics</div><div class="page-heading" id="an-label">–</div></div><div class="an-ctl" id="an-ctl"><div class="nw-range an-scope" id="an-scope"><button data-s="b" class="active">Business</button><button data-s="p">Privat</button></div><div class="nw-range an-gran" id="an-gran"><button data-g="y" class="active">Jahr</button><button data-g="m">Monat</button></div><div class="an-per"><button type="button" id="an-prev" aria-label="Zurück">‹</button><button type="button" id="an-next" aria-label="Weiter">›</button></div></div></div>
+    <div class="page-header an-only"><div><div class="page-title">Analytics</div><div class="page-heading" id="an-label">–</div></div><div class="an-ctl" id="an-ctl"><div class="nw-range an-scope" id="an-scope"><button data-s="b" class="active">Business</button><button data-s="p">Privat</button></div><div class="nw-range an-years" id="an-years"></div><div class="nw-range an-gran" id="an-gran"><button data-g="y" class="active">Jahr</button><button data-g="m">Monat</button></div><div class="an-per"><button type="button" id="an-prev" aria-label="Zurück">‹</button><button type="button" id="an-next" aria-label="Weiter">›</button></div></div></div>
     <div class="fin an-only" id="an-body"></div>
     <div class="page-header"><div><div class="page-title">Insights</div><div class="page-heading" id="a-year-label">Analytics</div></div><div class="year-tabs" id="a-year-tabs"></div></div>
     <div class="analytics-grid">
@@ -4182,6 +4182,7 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-i:hover{opacity:1;color:var(--orange)}
 .an-exp{font-size:12px;line-height:1.45;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 .an-scope button{min-width:76px}
+.an-scope,.an-years{background:var(--bg);border-radius:12px;padding:4px;box-shadow:var(--sh-in-sm)}
 @media (max-width:700px){.an-ctl .an-scope{order:-5;flex:1 0 100%;display:flex}.an-ctl .an-scope button{flex:1}}
 @media (max-width:900px){.home-two{grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:16px}.home-todo{margin-bottom:16px}.todo{flex-wrap:wrap}.todo-a{width:100%;justify-content:flex-end}.hm-val{font-size:26px}.an-ctl{flex-wrap:wrap}}
 #home-amex:empty{display:none}
@@ -4849,11 +4850,13 @@ const BF=(()=>{
     $('home-todo').innerHTML=todo.length?`<div class="row"><h2>Zu erledigen</h2><span class="todo-n">${todo.length}</span></div>`+todo.map(x=>`<div class="todo"><div class="todo-ic">${x.ic}</div><div class="todo-t"><b>${esc(x.t)}</b>${x.s?`<span>${esc(x.s)}</span>`:''}</div><div class="todo-a">${x.a}</div></div>`).join(''):`<div class="todo-ok"><span class="todo-ic ok">✓</span><b>Alles erledigt</b><span class="muted">Keine offenen Aufgaben</span></div>`;
     $('home-todo').classList.toggle('done',!todo.length);
     // Monat: Business und Privat
-    const nowD=new Date(),mm=monP==='y'?null:nowD.getMonth(),per=monP==='y'?String(nowD.getFullYear()):nowD.toLocaleDateString('de-DE',{month:'long'});
+    const nowD=new Date(),early=nowD.getMonth()<=1;if(!early&&monP==='py')monP='y';
+    const yy=monP==='py'?nowD.getFullYear()-1:nowD.getFullYear(),mm=monP==='m'?nowD.getMonth():null,per=monP==='m'?nowD.toLocaleDateString('de-DE',{month:'long'}):String(yy);
+    {const pb=document.querySelector('#mon-range [data-p="py"]');if(pb){pb.hidden=!early;pb.textContent=String(nowD.getFullYear()-1);}document.querySelectorAll('#mon-range button').forEach(x=>x.classList.toggle('active',x.dataset.p===monP));}
     $('mon-title').textContent=per.charAt(0).toUpperCase()+per.slice(1);
     const mr=$('mon-range');if(mr&&!mr.dataset.b){mr.dataset.b=1;mr.querySelectorAll('button').forEach(b=>b.onclick=()=>{monP=b.dataset.p;mr.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));paintHome();});}
     if(typeof AN!=='undefined'&&AN.summary){
-      const S=AN.summary(nowD.getFullYear(),mm),P2=per.charAt(0).toUpperCase()+per.slice(1),mj=mm==null?'null':mm;
+      const S=AN.summary(yy,mm),P2=per.charAt(0).toUpperCase()+per.slice(1),mj=(mm==null?'null':mm)+',y:'+yy;
       const card=(sc,tag,title,v,i1,v1,i2,v2,note)=>`<div class="row"><div><div class="hm-tag ${sc}">${tag} · ${P2}</div><h2>${title}</h2></div><a href="#" class="lnk" onclick="event.preventDefault();AN.open({m:${mj},scope:'${sc}'})">Details</a></div>
         <div class="hm-val num ${v<0?'neg':'pos'}" role="button" tabindex="0" onclick="AN.open({m:${mj},scope:'${sc}',bars:true})">${signEur(v)}</div>
         <div class="mtiles two"><div class="finset lk" role="button" tabindex="0" onclick="AN.open({m:${mj},scope:'${sc}',inc:true})"><small>${i1}</small><b class="num">${eur(v1)}</b></div><div class="finset lk" role="button" tabindex="0" onclick="AN.open({m:${mj},scope:'${sc}',tab:'ausgaben'})"><small>${i2}</small><b class="num">${eur(v2)}</b></div></div>
@@ -5257,6 +5260,10 @@ const AN=(()=>{
     $('an-tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.t===(tab==='einnahmen'?'cashflow':tab)));
     $('an-ctl').style.display=tab==='fixkosten'?'none':'';
     $('an-scope').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.s===sc));
+    {const bd=bounds(),yrs=[];for(let yy=bd.min;yy<=bd.max;yy++)yrs.push(yy);const ye=$('an-years');
+      ye.style.display=yrs.length>1?'':'none';
+      ye.innerHTML=yrs.map(yy=>`<button type="button" data-y="${yy}" class="${yy===P.y?'active':''}">${yy}</button>`).join('');
+      ye.querySelectorAll('button').forEach(b=>b.onclick=()=>{const yy=+b.dataset.y;if(P.m!=null&&yy===now.getFullYear()&&P.m>now.getMonth())P.m=now.getMonth();P.y=yy;selCat=null;selSrc=null;paint();});}
     $('an-gran').querySelectorAll('button').forEach(b=>b.classList.toggle('active',(b.dataset.g==='m')===(P.m!=null)));
     const body=$('an-body');
     if(!T().length){body.innerHTML='<div class="fcard"><div class="empty">Bankdaten werden geladen …</div></div>';return;}
