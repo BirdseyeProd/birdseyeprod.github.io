@@ -1096,10 +1096,9 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
         <div class="nw-split" id="nw-split"></div>
       </div>
       <div class="nw-right">
-        <div class="nw-range" id="nw-range">
-          <button type="button" data-r="30">1M</button><button type="button" data-r="182" class="active">6M</button><button type="button" data-r="365">1J</button>
-        </div>
-        <div class="nw-plot" id="nw-plot"><svg class="nw-chart" id="nw-chart" viewBox="0 0 560 140" preserveAspectRatio="none" role="img" aria-label="Verlauf des Gesamtvermögens"></svg><div class="nw-scrub" id="nw-scrub" aria-hidden="true"><i class="nw-sl"></i><i class="nw-sd"></i><div class="nw-tip"><b class="num"></b><span></span></div></div></div>
+        <div class="hb-head"><div class="lbl">Monat für Monat · <span id="hb-y"></span></div><div class="nw-range" id="hb-scope" role="group" aria-label="Bereich"><button type="button" data-s="b" class="active">Business</button><button type="button" data-s="p">Privat</button></div></div>
+        <div id="hb-body"></div>
+        <div class="an-legend hb-legend" id="hb-legend"></div>
       </div>
     </section>
     <section class="fcard home-todo" id="home-todo"></section>
@@ -4277,6 +4276,10 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .nw-split b.neg{color:var(--red,#e5484d)}
 .nw-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 .nw-range{display:flex;justify-content:flex-end;gap:6px}
+.hb-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hb-head .nw-range{background:var(--bg);border-radius:12px;padding:3px;box-shadow:var(--sh-in-sm)}
+#hb-body .an-plot{margin-top:6px}
+.hb-legend{justify-content:flex-start;margin-top:2px}
 .nw-range button{border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:5px 10px;border-radius:10px;cursor:pointer}
 .nw-range button.active{color:var(--orange);background:var(--bg);box-shadow:var(--sh-in-sm)}
 .nw-chart{width:100%;height:140px;display:block}
@@ -4962,7 +4965,11 @@ const BF=(()=>{
       const pct=base?d30/Math.abs(base)*100:0;
       $('nw-delta').innerHTML=`<span class="num ${d30>=0?'pos':'neg'}" style="font-weight:600">${signEur(d30)} (${(pct>=0?'+':'−')+Math.abs(pct).toLocaleString('de-DE',{maximumFractionDigits:1})} %)</span><span class="muted">seit 30 Tagen</span>`;
     }else $('nw-delta').innerHTML='<span class="muted">Verlauf erscheint, sobald Kontodaten geladen sind</span>';
-    chart(T);
+    {const yb=$('hb-y');if(yb)yb.textContent=new Date().getFullYear();
+     document.querySelectorAll('#hb-scope button').forEach(b=>b.classList.toggle('active',b.dataset.s===hbS));
+     const li=hbS==='b'?'Rechnungen':'Einkommen',lo=hbS==='b'?'Kosten':'Ausgaben';
+     $('hb-legend').innerHTML=`<span><i style="background:var(--green)"></i>${li}</span><span><i style="background:var(--orange)"></i>${lo}</span><span><i class="an-dash"></i>Ø ${li}</span>`;
+     try{if(typeof AN!=='undefined')AN.homeBars($('hb-body'),hbS);}catch(e){console.warn(e);}}
     // Sync-Zeile
     const w=state.wise||{},n=state.n26||{};
     const err=w.last_error||n.last_error;
@@ -5030,7 +5037,8 @@ const BF=(()=>{
     scrubData={pts,ys:pts.map(Y),N,T,from:now-range*DAY,now,range,cache:new Map()};hideScrub();
     svg.innerHTML=`<defs><linearGradient id="nwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8673C" stop-opacity=".22"/><stop offset="1" stop-color="#E8673C" stop-opacity="0"/></linearGradient></defs><path d="${fill}" fill="url(#nwg)"/><path d="${d}" fill="none" stroke="#E8673C" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
   }
-  document.addEventListener('click',e=>{const b=e.target.closest('#nw-range button');if(!b)return;range=+b.dataset.r;chart(totals());});
+  let hbS=(()=>{try{return localStorage.getItem('bs_hb')==='p'?'p':'b';}catch(e){return 'b';}})();
+  document.addEventListener('click',e=>{const b=e.target.closest('#hb-scope button');if(!b)return;hbS=b.dataset.s==='p'?'p':'b';try{localStorage.setItem('bs_hb',hbS);}catch(x){}paintHome();});
 
   /* Wert im Verlauf: Maus darüberfahren (Laptop) bzw. Finger halten/streichen (Handy) */
   let scrubData=null;
@@ -5457,16 +5465,16 @@ const AN=(()=>{
     const ms=months(y),full=ms.filter(m=>!(y===now.getFullYear()&&m===now.getMonth())),base=full.length?full:ms;
     return {v:base.length?base.reduce((s,m)=>s+sum(ins(y,m)),0)/base.length:0,n:base.length,full:!!full.length};
   }
-  let BM=null,barsRO=null;
+  const BMS={},BRO={};
   /* Monat für Monat: Daten jetzt, Zeichnung erst in voller Pixelbreite (kein Verzerren) */
-  function bars(y,hl){
-    const ms=months(y);
+  function bars(y,hl,pre){
+    pre=pre||'an';const ms=months(y);
     const data=Array.from({length:12},(_,m)=>({m,has:ms.includes(m),i:ms.includes(m)?sum(ins(y,m)):0,o:ms.includes(m)?Math.max(0,sumO(outs(y,m))):0}));
-    BM={y,hl,data,avg:avgIn(y).v,bars:[],W:1,H:1};
-    return `<div class="an-plot" id="an-plot"><svg class="an-bars" role="img" aria-label="${sc==='b'?'Rechnungen und Kosten':'Einkommen und Ausgaben'} pro Monat"></svg><div class="an-tip" id="an-tip" aria-hidden="true"><span></span><b class="num"></b><em></em></div></div>`;
+    BMS[pre]={y,hl,data,avg:avgIn(y).v,bars:[],W:1,H:1,sc};
+    return `<div class="an-plot" id="${pre}-plot"><svg class="an-bars" role="img" aria-label="${sc==='b'?'Rechnungen und Kosten':'Einkommen und Ausgaben'} pro Monat"></svg><div class="an-tip" id="${pre}-tip" aria-hidden="true"><span></span><b class="num"></b><em></em></div></div>`;
   }
-  function drawBars(){
-    const plot=$('an-plot');if(!plot||!BM)return;
+  function drawBars(pre){
+    pre=pre||'an';const plot=$(pre+'-plot'),BM=BMS[pre];if(!plot||!BM)return;
     const svg=plot.querySelector('svg'),W=Math.max(280,Math.round(plot.clientWidth)),H=window.innerWidth<700?170:220;
     const padL=W<500?34:46,padR=6,top=14,base=H-24,gw=(W-padL-padR)/12,bw=Math.max(5,Math.min(20,gw*.32)),gap=Math.min(4,gw*.06);
     const mx0=Math.max(1,BM.avg,...BM.data.map(d=>Math.max(d.i,d.o)));
@@ -5485,13 +5493,13 @@ const AN=(()=>{
     svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('width',W);svg.setAttribute('height',H);svg.innerHTML=g;
     BM.W=W;BM.H=H;BM.bars=meta;
   }
-  function bindBars(){
-    const plot0=$('an-plot');if(!plot0||!BM)return;
-    drawBars();
-    if(barsRO)barsRO.disconnect();
-    if(typeof ResizeObserver!=='undefined'){let lw=plot0.clientWidth;barsRO=new ResizeObserver(()=>{const p=$('an-plot');if(!p||p!==plot0){barsRO.disconnect();return;}if(Math.abs(p.clientWidth-lw)>2){lw=p.clientWidth;drawBars();}});barsRO.observe(plot0);}
+  function bindBars(pre,onPick){
+    pre=pre||'an';const plot0=$(pre+'-plot'),BM=BMS[pre];if(!plot0||!BM)return;
+    drawBars(pre);
+    if(BRO[pre])BRO[pre].disconnect();
+    if(typeof ResizeObserver!=='undefined'){let lw=plot0.clientWidth;const ro=BRO[pre]=new ResizeObserver(()=>{const p=$(pre+'-plot');if(!p||p!==plot0){ro.disconnect();return;}if(Math.abs(p.clientWidth-lw)>2){lw=p.clientWidth;drawBars(pre);}});ro.observe(plot0);}
     const plot=plot0;if(!BM.bars.length)return;
-    const svg=plot.querySelector('svg'),tip=$('an-tip'),D=BM;
+    const svg=plot.querySelector('svg'),tip=$(pre+'-tip'),D=BM,sc=D.sc;
     const move=cx=>{
       const r=svg.getBoundingClientRect();if(!r.width)return;
       const vx=(cx-r.left)/r.width*D.W;
@@ -5515,10 +5523,19 @@ const AN=(()=>{
       const vx=(e.clientX-r.left)/r.width*D.W;let best=null;
       D.bars.forEach(b=>{const d=Math.abs(b.cx-vx);if(!best||d<best.d)best={...b,d};});
       if(!best)return;
+      if(onPick){onPick(best,D);return;}
       P={y:D.y,m:best.m};selCat=null;selSrc=null;
       if(best.t==='o')tab='ausgaben';else tab='einnahmen';
       render();
     });
+  }
+  /* Übersicht: Monat für Monat ganz oben (Business oder Privat) */
+  function homeBars(el,s){
+    if(!el)return;const o=sc,y=now.getFullYear();sc=s==='p'?'p':'b';let h;
+    try{h=bars(y,null,'hb');}finally{sc=o;}
+    el.innerHTML=h;
+    bindBars('hb',(b,D)=>{if(typeof showView==='function')showView('analytics');open({scope:D.sc,y:D.y,m:b.m,tab:b.t==='o'?'ausgaben':'einnahmen'});});
+    return BMS.hb;
   }
   function catRows(list,total,max,opts){
     const ri=R().reinv||{};
@@ -5717,7 +5734,7 @@ const AN=(()=>{
       <section class="fcard"><div class="row"><h2>Noch fällig im ${MONL[now.getMonth()]}</h2><b class="num">${eur(due.reduce((s,f)=>s+f.amt,0),2)}</b></div>${due.map(f=>`<div class="line"><span>${String(f.day).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}. ${esc(f.name)}</span><span class="num">${eur(f.amt,2)}</span></div>`).join('')||'<div class="empty">Alles für diesen Monat ist schon abgebucht.</div>'}</section></div></div>`;
   }
 
-  return {render,open,flows,summary,_t:{cat,key,fixed,months,step,setGran,P:()=>P,invMatch,refund,scopeOf,draw,sc:()=>sc}};
+  return {render,open,flows,summary,homeBars,_t:{cat,key,fixed,months,step,setGran,P:()=>P,invMatch,refund,scopeOf,draw,sc:()=>sc}};
 })();
 
 </script>
