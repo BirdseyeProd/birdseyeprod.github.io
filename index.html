@@ -4280,11 +4280,11 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-wide{grid-column:1/-1}
 .an-wide2{grid-row:span 2}
 .an-side{display:flex;flex-direction:column;gap:24px}
-.an-bars{width:100%;height:200px;display:block}
+.an-bars{display:block;max-width:100%;overflow:visible}
 .an-plot{position:relative;margin-top:14px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
-.an-plot rect.b{transition:opacity .12s}
-.an-plot.hov rect.b{opacity:.35}
-.an-plot.hov rect.b.on{opacity:1}
+.an-plot .b{transition:opacity .12s}
+.an-plot.hov .b{opacity:.35}
+.an-plot.hov .b.on{opacity:1}
 .an-tip{position:absolute;left:0;top:0;transform:translate(-50%,calc(-100% - 8px));display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 11px;border-radius:10px;background:var(--bg);box-shadow:var(--sh-out-sm);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;z-index:3}
 .an-tip.on{opacity:1}
 .an-tip span{font-size:11px;color:var(--muted)}
@@ -4358,7 +4358,7 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
   .an-ctl{justify-content:space-between}
   .an-tiles{gap:10px;margin-bottom:18px}.an-tile{padding:11px 12px}.an-tile b{font-size:18px}
   .an-grid,.an-side{gap:18px}
-  .an-bars{height:160px}
+  .an-bars{}
   .an-big{font-size:26px}
 }
 </style>
@@ -4651,7 +4651,10 @@ const BF=(()=>{
   /* Noch nicht getilgt: alle Umsätze nach dem Abrechnungstag, der mit der letzten Zahlung beglichen wurde.
      Den Abrechnungstag erkennt man an der Monatsgebühr, die Amex genau dann bucht. */
   function amexOpen(){
-    const rows=axAll();if(!rows.some(r=>!r.pay))return null;
+    const rows=axAll(),M=DBo('rules').amexBal;
+    /* Saldo laut Amex-App als Anker: danach importierte Umsätze und Zahlungen werden fortgeschrieben */
+    if(M&&isFinite(Number(M.v))&&M.at){const after=rows.filter(r=>r.d>M.at);return {v:Math.round((Number(M.v)+after.reduce((s,r)=>s+r.a,0))*100)/100,since:M.at,manual:true,n:after.length};}
+    if(!rows.some(r=>!r.pay))return null;
     const pays=rows.filter(r=>r.pay&&r.a<0).map(r=>r.d).sort(),lastPay=pays[pays.length-1]||'';
     const fees=rows.filter(r=>!r.pay&&/monatsgeb|jahresgeb|annual fee|monthly fee/i.test(r.n)).map(r=>r.d).sort().filter(d=>!lastPay||d<=lastPay);
     const cut=fees.length?fees[fees.length-1]:lastPay;
@@ -4730,6 +4733,14 @@ const BF=(()=>{
     return pm.toLocaleDateString('de-DE',{month:'long'});
   }
   function amexSnooze(){const r=DBo('rules'),n=new Date();r.amexSnooze=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');SET('rules',r);paintHome();}
+  function setAmexBal(v){
+    const r=DBo('rules'),x=String(v==null?'':v).trim();
+    if(!x){delete r.amexBal;SET('rules',r);if(typeof toast==='function')toast('Saldo wird wieder aus den Umsätzen berechnet','success');paintKonten();paintHome();return;}
+    const n=Number(x.replace(/\s|€/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));
+    if(!isFinite(n)||n<0){if(typeof toast==='function')toast('Ungültiger Betrag','error');return;}
+    const d=new Date(),iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    r.amexBal={v:Math.round(n*100)/100,at:iso};SET('rules',r);if(typeof toast==='function')toast('Amex-Saldo gespeichert','success');paintKonten();paintHome();
+  }
   function clearAmex(){if(!confirm('Alle importierten Amex-Umsätze entfernen? Die Amex-Abbuchungen auf N26 zählen dann wieder als Ausgabe.'))return;SET('amex',[]);syncAx();if(typeof toast==='function')toast('Amex-Umsätze entfernt','success');paintConn();}
 
   /* ---------- Kennzahlen ---------- */
@@ -4823,7 +4834,7 @@ const BF=(()=>{
     const oi=openInvoices(),AI=amexInfo();
     const dbt=A.filter(a=>a.kind==='schuld');
     const AO=amexOpen();
-    h+=`<div class="grp"><div class="lbl">Schulden</div>`+dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg',"BF.openAcc('a:"+a.id+"')")).join('')+L('Amex Kreditkarte',AO?(AO.v?'noch offen seit '+new Date(AO.since+'T12:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'alles beglichen'):'per CSV-Export',AO?(AO.v?'− '+eur(AO.v,2):'0,00 €'):'',AO&&AO.v?'neg':'','BF.openAcc(\'amex\')')+'</div>';
+    h+=`<div class="grp"><div class="lbl">Schulden</div>`+dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg',"BF.openAcc('a:"+a.id+"')")).join('')+L('Amex Kreditkarte',AO?(AO.v?(AO.manual?'Saldo vom ':'noch offen seit ')+new Date(AO.since+'T12:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'alles beglichen'):'per CSV-Export',AO?(AO.v?'− '+eur(AO.v,2):'0,00 €'):'',AO&&AO.v?'neg':'','BF.openAcc(\'amex\')')+'</div>';
     $('where-body').innerHTML=h;
     // Zu erledigen
     const todo=[],due=amexDue(),today=new Date().setHours(0,0,0,0);
@@ -4929,8 +4940,11 @@ const BF=(()=>{
       const m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),mo=-mine.filter(t=>day(t.booked_at)>=m0).reduce((s,t)=>s+t.amount,0);
       const last=mine.slice(0,10).map(t=>`<div class="line"><div><div style="font-weight:600">${esc(t.counterparty)}</div><div class="muted" style="font-size:12px">${new Date(t.booked_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}${t.city?' · '+esc(t.city):''}${t.description?' · '+esc(t.description):''}</div></div><span class="num ${t.amount>0?'pos':''}" style="font-weight:600">${t.amount>0?'+ ':'− '}${eur(Math.abs(t.amount),2)}</span></div>`).join('');
       h=`<div class="row"><div><h2 style="font-size:18px">American Express</h2><div class="muted" style="font-size:13px;margin-top:2px">${I.n?`${I.n} Umsätze vom ${new Date(I.first+'T12:00').toLocaleDateString('de-DE')} bis ${new Date(I.last+'T12:00').toLocaleDateString('de-DE')}`:'Noch keine Umsätze importiert'}</div></div>${amexBtn()}</div>
-        <div class="ktiles">${(()=>{const o=amexOpen();return o?`<div class="finset"><small class="muted">Noch nicht getilgt</small><b class="num ${o.v?'neg':''}">${o.v?'− ':''}${eur(o.v,2)}</b><span class="muted" style="font-size:12px">seit ${new Date(o.since+'T12:00').toLocaleDateString('de-DE')}</span></div>`:'';})()}<div class="finset"><small class="muted">Diesen Monat</small><b class="num">${eur(mo,2)}</b></div><div class="finset"><small class="muted">Seit Januar</small><b class="num">${eur(yr,2)}</b></div></div>
+        <div class="ktiles">${(()=>{const o=amexOpen();return o?`<div class="finset"><small class="muted">Noch nicht getilgt</small><b class="num ${o.v?'neg':''}">${o.v?'− ':''}${eur(o.v,2)}</b><span class="muted" style="font-size:12px">${o.manual?'Saldo laut Amex vom '+new Date(o.since+'T12:00').toLocaleDateString('de-DE')+(o.n?' + '+o.n+' neue Buchungen':''):'Umsätze seit '+new Date(o.since+'T12:00').toLocaleDateString('de-DE')}</span></div>`:'';})()}<div class="finset"><small class="muted">Diesen Monat</small><b class="num">${eur(mo,2)}</b></div><div class="finset"><small class="muted">Seit Januar</small><b class="num">${eur(yr,2)}</b></div></div>
         <div class="muted" style="font-size:13px;line-height:1.5">Amex hat für deutsche Karten keine Schnittstelle. Lade einmal im Monat den CSV-Export hoch (Amex-App oder americanexpress.de → Umsätze → Herunterladen → CSV). Ein Jahresexport geht auch, doppelte Umsätze werden erkannt. Sobald ein Zeitraum importiert ist, zählt die Amex-Abbuchung auf N26 nur noch als Begleichung der Karte.</div>
+        <h2 style="margin-top:18px">Saldo laut Amex-App</h2>
+        <form class="kform" onsubmit="event.preventDefault();BF.setAmexBal(this.v.value)"><label class="muted" for="ax-bal" style="align-self:center;font-size:13px">Offener Gesamtsaldo in €</label><input id="ax-bal" name="v" type="text" inputmode="decimal" placeholder="z. B. 1.616,31" value="${(DBo('rules').amexBal||{}).v!=null?String(DBo('rules').amexBal.v).replace('.',','):''}"><button class="btn btn-primary btn-sm" type="submit">Speichern</button></form>
+        <div class="muted" style="font-size:12px;line-height:1.5">Der Export enthält vorgemerkte Umsätze oft noch nicht. Trag hier den Saldo aus der Amex-App ein, dann rechnet die App ab diesem Tag mit jedem neuen Import weiter. Leer speichern = wieder aus den Umsätzen berechnen.</div>
         <h2 style="margin-top:18px">Letzte Umsätze</h2>${last||'<div class="empty">Keine Umsätze</div>'}`;
     }else if(selAcc==='wise'||selAcc==='n26'){
       const st=state[selAcc]||{};
@@ -5031,7 +5045,7 @@ const BF=(()=>{
   // nach dem Login einmal laden
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
-  return {load,openAcc,openInv,kursNow,assignTrade,unassignTrade,setQty,refreshDepot,importAmex,importAmexFile,amexBtn,amexSnooze,clearAmex,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;bank=t;tx=build();loadedAt=Date.now();},amexCovers,amexInfo,openTrades:()=>openTrades(depotA())}};
+  return {load,setAmexBal,openAcc,openInv,kursNow,assignTrade,unassignTrade,setQty,refreshDepot,importAmex,importAmexFile,amexBtn,amexSnooze,clearAmex,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;bank=t;tx=build();loadedAt=Date.now();},amexCovers,amexInfo,openTrades:()=>openTrades(depotA())}};
 })();
 // ?n26=ok aus der Adresszeile entfernen
 if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
@@ -5183,7 +5197,10 @@ const AN=(()=>{
       if(yes[k]){ // von dir als Fixkosten markiert: typischer Monatsbetrag = Median der Abbuchungen
         const a=list.map(t=>Math.abs(t.amount)).sort((x,y)=>x-y),lastT=list[list.length-1];
         const curM=now.getFullYear()*12+now.getMonth(),lastM=dt(lastT).getFullYear()*12+dt(lastT).getMonth();
-        res.push({key:k,name:fn[k]||name(lastT),orig:name(lastT),cat:cat(lastT),amt:a[Math.floor(a.length/2)],chg:0,since:'',day:dt(lastT).getDate(),src:srcN(lastT),months:mk.size,paidNow:lastM===curM,manual:true});
+        // Rhythmus: Abstand der Abbuchungen in Monaten (eine Abbuchung im Jahr = jährlich)
+        const gaps=list.slice(1).map((t,i)=>Math.round((dt(t)-dt(list[i]))/(30.44*864e5))).filter(g=>g>0).sort((x,y)=>x-y);
+        const per=Math.max(1,Math.min(12,list.length===1?12:gaps.length?gaps[Math.floor(gaps.length/2)]:1)),full=a[Math.floor(a.length/2)];
+        res.push({key:k,name:fn[k]||name(lastT),orig:name(lastT),cat:cat(lastT),amt:full/per,per,full,chg:0,since:'',day:dt(lastT).getDate(),src:srcN(lastT),months:mk.size,paidNow:lastM===curM,manual:true});
         return;
       }
       if(mk.size<3||list.length>mk.size*1.5)return;
@@ -5289,36 +5306,47 @@ const AN=(()=>{
     const ms=months(y),full=ms.filter(m=>!(y===now.getFullYear()&&m===now.getMonth())),base=full.length?full:ms;
     return {v:base.length?base.reduce((s,m)=>s+sum(ins(y,m)),0)/base.length:0,n:base.length,full:!!full.length};
   }
-  let BM=null;
+  let BM=null,barsRO=null;
+  /* Monat für Monat: Daten jetzt, Zeichnung erst in voller Pixelbreite (kein Verzerren) */
   function bars(y,hl){
-    const ms=months(y),W=720,H=190,pad=22,gw=(W-pad)/12;
-    const data=Array.from({length:12},(_,m)=>({m,i:ms.includes(m)?sum(ins(y,m)):0,o:ms.includes(m)?Math.max(0,sumO(outs(y,m))):0}));
-    const A=avgIn(y);
-    const mx=Math.max(1,A.v,...data.map(d=>Math.max(d.i,d.o)));
-    const bw=Math.min(16,gw/3.2),h=v=>v/mx*(H-34);
-    const meta=[];
-    let s=`<svg class="an-bars" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Einnahmen und Ausgaben pro Monat">`;
-    data.forEach(d=>{
-      const x=pad/2+d.m*gw+gw/2,op=hl==null||hl===d.m?1:.35;
-      s+=`<g data-bm="${d.m}" style="cursor:pointer;opacity:${op}"><rect x="${x-gw/2}" y="0" width="${gw}" height="${H}" fill="transparent"/>`+
-        `<rect class="b" data-b="${d.m}i" x="${x-bw-1}" y="${H-20-h(d.i)}" width="${bw}" height="${h(d.i)}" rx="3" fill="var(--green)"/>`+
-        `<rect class="b" data-b="${d.m}o" x="${x+1}" y="${H-20-h(d.o)}" width="${bw}" height="${h(d.o)}" rx="3" fill="var(--orange)"/>`+
-        `<text x="${x}" y="${H-4}" text-anchor="middle" font-size="11" fill="var(--muted)">${MON[d.m]}</text></g>`;
-      if(ms.includes(d.m)){meta.push({key:d.m+'i',m:d.m,t:'i',v:d.i,cx:x-bw/2-1,top:H-20-h(d.i)});meta.push({key:d.m+'o',m:d.m,t:'o',v:d.o,cx:x+1+bw/2,top:H-20-h(d.o)});}
+    const ms=months(y);
+    const data=Array.from({length:12},(_,m)=>({m,has:ms.includes(m),i:ms.includes(m)?sum(ins(y,m)):0,o:ms.includes(m)?Math.max(0,sumO(outs(y,m))):0}));
+    BM={y,hl,data,avg:avgIn(y).v,bars:[],W:1,H:1};
+    return `<div class="an-plot" id="an-plot"><svg class="an-bars" role="img" aria-label="${sc==='b'?'Rechnungen und Kosten':'Einkommen und Ausgaben'} pro Monat"></svg><div class="an-tip" id="an-tip" aria-hidden="true"><span></span><b class="num"></b><em></em></div></div>`;
+  }
+  function drawBars(){
+    const plot=$('an-plot');if(!plot||!BM)return;
+    const svg=plot.querySelector('svg'),W=Math.max(280,Math.round(plot.clientWidth)),H=window.innerWidth<700?170:220;
+    const padL=W<500?34:46,padR=6,top=14,base=H-24,gw=(W-padL-padR)/12,bw=Math.max(5,Math.min(20,gw*.32)),gap=Math.min(4,gw*.06);
+    const mx0=Math.max(1,BM.avg,...BM.data.map(d=>Math.max(d.i,d.o)));
+    const raw=mx0/3,mag=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,2.5,5,10].map(f=>f*mag).find(f=>f>=raw)||raw,mx=step*3;
+    const hh=v=>v/mx*(base-top),meta=[];
+    const kf=v=>document.body.classList.contains('hide-amt')?'•••':v>=1000?(Math.round(v/100)/10).toLocaleString('de-DE')+'k':Math.round(v).toLocaleString('de-DE');
+    const bar=(x,v,k,fill)=>{const h=hh(v);if(h<1)return `<rect class="b" data-b="${k}" x="${x}" y="${base}" width="${bw}" height="0" fill="none"/>`;const r=Math.min(5,bw/2,h);return `<path class="b" data-b="${k}" fill="${fill}" d="M${x} ${base}V${base-h+r}Q${x} ${base-h} ${x+r} ${base-h}H${x+bw-r}Q${x+bw} ${base-h} ${x+bw} ${base-h+r}V${base}Z"/>`;};
+    let g='';
+    for(let i=0;i<=3;i++){const yv=base-hh(step*i);g+=`<line x1="${padL}" x2="${W-padR}" y1="${yv}" y2="${yv}" stroke="var(--line)" stroke-width="1"/>`+(i?`<text x="${padL-8}" y="${yv+4}" text-anchor="end" font-size="11" fill="var(--muted)">${kf(step*i)}</text>`:'');}
+    BM.data.forEach(d=>{
+      const cx=padL+d.m*gw+gw/2,op=BM.hl==null||BM.hl===d.m?1:.35,xi=cx-gap/2-bw,xo=cx+gap/2;
+      g+=`<g style="opacity:${op}">${bar(xi,d.i,d.m+'i','var(--green)')}${bar(xo,d.o,d.m+'o','var(--orange)')}<text x="${cx}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--muted)"${BM.hl===d.m?' font-weight="700"':''}>${MON[d.m]}</text></g>`;
+      if(d.has){meta.push({key:d.m+'i',m:d.m,t:'i',v:d.i,cx:xi+bw/2,top:base-hh(d.i)});meta.push({key:d.m+'o',m:d.m,t:'o',v:d.o,cx:xo+bw/2,top:base-hh(d.o)});}
     });
-    if(A.v>0){const ya=(H-20-h(A.v)).toFixed(1);s+=`<line x1="${pad/2}" x2="${W-pad/2}" y1="${ya}" y2="${ya}" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke" opacity=".8" pointer-events="none"/>`;}
-    BM={y,W,H,bars:meta,avg:A.v};
-    return `<div class="an-plot" id="an-plot">${s}</svg><div class="an-tip" id="an-tip" aria-hidden="true"><span></span><b class="num"></b><em></em></div></div>`;
+    if(BM.avg>0){const ya=base-hh(BM.avg);g+=`<line x1="${padL}" x2="${W-padR}" y1="${ya}" y2="${ya}" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="5 5" opacity=".8" pointer-events="none"/>`;}
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('width',W);svg.setAttribute('height',H);svg.innerHTML=g;
+    BM.W=W;BM.H=H;BM.bars=meta;
   }
   function bindBars(){
-    const plot=$('an-plot');if(!plot||!BM||!BM.bars.length)return;
+    const plot0=$('an-plot');if(!plot0||!BM)return;
+    drawBars();
+    if(barsRO)barsRO.disconnect();
+    if(typeof ResizeObserver!=='undefined'){let lw=plot0.clientWidth;barsRO=new ResizeObserver(()=>{const p=$('an-plot');if(!p||p!==plot0){barsRO.disconnect();return;}if(Math.abs(p.clientWidth-lw)>2){lw=p.clientWidth;drawBars();}});barsRO.observe(plot0);}
+    const plot=plot0;if(!BM.bars.length)return;
     const svg=plot.querySelector('svg'),tip=$('an-tip'),D=BM;
     const move=cx=>{
       const r=svg.getBoundingClientRect();if(!r.width)return;
       const vx=(cx-r.left)/r.width*D.W;
       let best=null;D.bars.forEach(b=>{const d=Math.abs(b.cx-vx);if(!best||d<best.d)best={...b,d};});
       if(!best)return;
-      svg.querySelectorAll('rect.b').forEach(e=>e.classList.toggle('on',e.dataset.b===best.key));
+      svg.querySelectorAll('.b').forEach(e=>e.classList.toggle('on',e.dataset.b===best.key));
       plot.classList.add('hov');
       tip.querySelector('span').textContent=(best.t==='i'?(sc==='b'?'Rechnungen':'Einkommen'):(sc==='b'?'Kosten':'Ausgaben'))+' · '+MONL[best.m]+' '+D.y;
       const b=tip.querySelector('b');b.textContent=eur(best.v);b.className='num '+(best.t==='i'?'pos':'an-out');
@@ -5329,7 +5357,7 @@ const AN=(()=>{
       tip.style.left=Math.max(tw/2,Math.min(r.width-tw/2,x))+'px';tip.style.top=yTop+'px';
       tip.classList.add('on');
     };
-    const end=()=>{plot.classList.remove('hov');tip.classList.remove('on');svg.querySelectorAll('rect.b.on').forEach(e=>e.classList.remove('on'));};
+    const end=()=>{plot.classList.remove('hov');tip.classList.remove('on');svg.querySelectorAll('.b.on').forEach(e=>e.classList.remove('on'));};
     bindScrub(plot,move,end);
     plot.addEventListener('click',e=>{
       const r=svg.getBoundingClientRect();if(!r.width)return;
@@ -5528,7 +5556,7 @@ const AN=(()=>{
     const due=F.filter(f=>!f.paidNow&&f.day>now.getDate()).sort((a,b)=>a.day-b.day);
     const rows=Object.entries(groups).sort((a,b)=>b[1].reduce((s,f)=>s+f.amt,0)-a[1].reduce((s,f)=>s+f.amt,0)).map(([c,l])=>
       `<div class="an-fgroup"><div class="row"><span class="lbl">${esc(c)}</span><b class="num">${eur(l.reduce((s,f)=>s+f.amt,0),2)}</b></div>${l.map(f=>
-        `<div class="line"><div><div style="font-weight:600">${esc(f.name)}${f.chg?` <em class="${f.chg>0?'neg':'pos'}">${f.chg>0?'+':'−'} ${eur(Math.abs(f.chg),2)} seit ${f.since}</em>`:''}${f.manual?' <span class="tag">von dir</span>':f.months===3?' <span class="tag">neu erkannt</span>':''}</div><div class="muted" style="font-size:12px">${f.name!==f.orig?esc(f.orig)+' · ':''}monatlich · zuletzt am ${f.day}. · ${f.src} · <a href="#" class="an-nofix" data-fixren="${esc(f.key)}" data-cur="${esc(f.name)}">umbenennen</a> · <a href="#" class="an-nofix" data-nofix="${esc(f.key)}">keine Fixkosten</a></div></div><span class="num" style="font-weight:600">${eur(f.amt,2)}</span></div>`).join('')}</div>`).join('');
+        `<div class="line"><div><div style="font-weight:600">${esc(f.name)}${f.chg?` <em class="${f.chg>0?'neg':'pos'}">${f.chg>0?'+':'−'} ${eur(Math.abs(f.chg),2)} seit ${f.since}</em>`:''}${f.manual?' <span class="tag">von dir</span>':f.months===3?' <span class="tag">neu erkannt</span>':''}</div><div class="muted" style="font-size:12px">${f.name!==f.orig?esc(f.orig)+' · ':''}${f.per>1?(f.per===12?'jährlich':f.per===3?'vierteljährlich':f.per===6?'halbjährlich':'alle '+f.per+' Monate')+' '+eur(f.full,2):'monatlich'} · zuletzt am ${f.day}. · ${f.src} · <a href="#" class="an-nofix" data-fixren="${esc(f.key)}" data-cur="${esc(f.name)}">umbenennen</a> · <a href="#" class="an-nofix" data-nofix="${esc(f.key)}">keine Fixkosten</a></div></div><span class="num" style="font-weight:600">${eur(f.amt,2)}</span></div>`).join('')}</div>`).join('');
     return `<div class="an-grid"><section class="fcard an-wide2"><div class="lbl">Verträge</div>${rows||'<div class="empty">Noch keine wiederkehrenden Abbuchungen erkannt. Dafür braucht es mindestens drei Monate Bankdaten.</div>'}
       ${(()=>{const inF=new Set(F.map(f=>f.key)),c={};T().filter(t=>t.amount<0&&real(t)&&dt(t)>=new Date(now.getFullYear()-1,now.getMonth(),1)).forEach(t=>{const k=fkey(t);if(inF.has(k))return;(c[k]=c[k]||{n:name(t),l:[]}).l.push(Math.abs(t.amount));});
         const opts=Object.entries(c).filter(([k,v])=>v.l.length>=2).sort((a,b)=>b[1].l.length-a[1].l.length).slice(0,60);
