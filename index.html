@@ -796,6 +796,8 @@ body.dark .auth-logo img{filter:none}
 .eye-btn:hover,.eye-btn[aria-pressed=true]{color:var(--orange)}.eye-btn:focus-visible{outline:2px solid var(--orange)}
 .eye-btn svg{width:15px;height:15px}
 body.hide-amt .view input[type=number],body.hide-amt .view input[inputmode=decimal]{filter:blur(5px)}
+.chip-gear{all:unset;display:none;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chip-gear svg{width:16px;height:16px}.chip-gear:active{box-shadow:var(--sh-in-sm)}.chip-gear:focus-visible{outline:2px solid var(--orange)}
 .sync-chip i{width:7px;height:7px;border-radius:50%;background:var(--green);display:block}
 .sync-chip.busy i{background:var(--orange);animation:bs-pulse 1s ease-in-out infinite}
 .sync-chip.off i{background:var(--muted)}
@@ -895,10 +897,12 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
   .sidebar,.nav-item{font-size:9.5px!important}
   .main{margin-left:0}
   .view{padding:calc(16px + env(safe-area-inset-top)) 14px 22px}
-  .sync-chip{position:absolute;top:calc(14px + env(safe-area-inset-top));right:12px;padding:5px 9px;font-size:10px}
+  .sync-chip{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;height:34px;box-sizing:border-box;padding:0 4px 0 6px;gap:8px;font-size:11px;border-radius:18px}
+  .sync-chip .eye-btn{width:28px;height:28px;margin:0}.sync-chip .eye-btn svg{width:16px;height:16px}
+  .sync-chip .chip-gear{display:flex;margin-left:-2px;border-left:1px solid var(--line);border-radius:0 14px 14px 0;width:32px}
   body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:850;pointer-events:none}
   .page-header{flex-direction:column;align-items:stretch;gap:12px;margin-bottom:18px}
-  .page-header>div:first-child{padding-right:100px}
+  .page-header>div:first-child{padding-right:160px}
   .page-header>.btn{width:100%;justify-content:center;min-height:44px}
   .page-heading{font-size:25px}
   .year-tabs{align-self:flex-start;max-width:100%;overflow-x:auto;scrollbar-width:none}
@@ -1163,7 +1167,7 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
     <div class="preview-scroll" id="preview-scroll"></div>
   </div>
 </div></div>
-<div class="sync-chip off" id="sync-chip"><button type="button" class="eye-btn" id="eye-btn" onclick="PRIV.toggle()" aria-label="Beträge ausblenden" aria-pressed="false"></button><i></i><span>Gesperrt</span></div>
+<div class="sync-chip off" id="sync-chip"><button type="button" class="eye-btn" id="eye-btn" onclick="PRIV.toggle()" aria-label="Beträge ausblenden" aria-pressed="false"></button><i></i><span>Gesperrt</span><button type="button" class="chip-gear" aria-label="Einstellungen" title="Einstellungen" onclick="showView('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button></div>
 <div class="auth-gate open" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-title">
  <div class="auth-card">
   <div class="auth-logo"><img id="auth-logo-img" alt=""><span>Birdseye</span></div>
@@ -4250,9 +4254,9 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
   .rech-tabs button[data-v=rsettings]{flex:0 0 auto;padding:8px 10px}
   .rech-tabs button[data-v=rsettings] span{display:none}
   .home-logo{display:block}
-  .home-gear{display:inline-flex;margin-left:auto}
+  .home-gear{display:none}
   .home-sync{display:none}
-  .home-head{margin-bottom:16px;padding-right:96px;min-height:44px}
+  .home-head{margin-bottom:16px;padding-right:170px;min-height:44px;margin-top:-7px}
   .nw-card{flex-direction:column;gap:10px}
   .nw-left{width:auto}
   .nw-val{font-size:36px}
