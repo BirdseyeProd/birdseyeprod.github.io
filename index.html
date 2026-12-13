@@ -4545,6 +4545,72 @@ const BF=(()=>{
   }
   const isEur=t=>(t.currency||'EUR')==='EUR';
 
+  /* ---------- Depot automatisch bewerten: Kurse von onvista (EUR), Stückzahl einmalig aus dem Depotstand ---------- */
+  const OV='https://api.onvista.de/api/v1/instruments/',VEN=['_TRO','_GAT','_GER','_LSX','_STU'];
+  const depotA=()=>(DB('assets')||[]).find(a=>a&&!a.deleted&&a.kind==='depot'&&Array.isArray(a.positions)&&a.positions.length);
+  async function ovJson(u){const r=await fetch(u);if(!r.ok)throw new Error('onvista '+r.status);return r.json();}
+  async function ovFind(p){
+    if(p.ev&&p.type)return;
+    const j=await ovJson(OV+'query?limit=5&searchValue='+encodeURIComponent(p.isin||p.name));
+    const L=j.list||[],x=L.find(x=>x.entityType==='STOCK'||x.entityType==='FUND')||L[0];
+    if(x){p.ev=String(x.entityValue);p.type=x.entityType;p.isin=x.isin||p.isin;p.full=x.name;}
+  }
+  async function ovQuote(p){
+    const j=await ovJson(OV+p.type+'/'+p.ev+'/snapshot');
+    const L=((j.quoteList||{}).list||[]).filter(z=>z.isoCurrency==='EUR'&&Number(z.last)>0&&z.market);
+    const q=(p.venue&&L.find(z=>z.market.codeMarket===p.venue))||VEN.map(v=>L.find(z=>z.market.codeMarket===v)).find(Boolean)||L[0];
+    if(!q)throw new Error('Kein Euro-Kurs für '+p.name);
+    return {px:Number(q.last),at:q.datetimeLast,venue:q.market.codeMarket,vname:q.market.name};
+  }
+  /* Käufe und Verkäufe über N26 nach dem Stichtag der Stückzahlen */
+  const newTrades=a=>a&&a.qtyAt?tx.filter(t=>isStock(t)&&day(t.booked_at)>Date.parse(a.qtyAt)).sort((x,y)=>day(y.booked_at)-day(x.booked_at)):[];
+  const openTrades=a=>newTrades(a).filter(t=>!(a.trades||{})[t.id]);
+  function depotSum(a){return Math.round((a.positions.reduce((s,p)=>s+(Number(p.value)||0),0)-openTrades(a).reduce((s,t)=>s+t.amount,0))*100)/100;}
+  let kursBusy=false,kursErr='';
+  async function refreshDepot(force){
+    const xs=DB('assets'),a=xs.find(x=>x&&!x.deleted&&x.kind==='depot'&&Array.isArray(x.positions)&&x.positions.length);if(!a)return false;
+    if(!force&&a.pxAt&&Date.now()-Date.parse(a.pxAt)<30*60e3)return false;
+    if(kursBusy)return false;kursBusy=true;
+    try{
+      for(const p of a.positions){
+        await ovFind(p);if(!p.ev)continue;
+        const q=await ovQuote(p);
+        if(p.qty==null){p.qty=(Number(p.value)||0)/q.px;p.v0=Number(p.value)||0;} // einmalig: Stückzahl aus dem Wert laut Depot
+        Object.assign(p,{px:q.px,pxAt:q.at,venue:q.venue,vname:q.vname});
+        p.value=Math.round(p.qty*q.px*100)/100;
+      }
+      if(!a.qtyAt)a.qtyAt=a.at||new Date().toISOString();
+      a.auto=true;a.value=depotSum(a);a.pxAt=new Date().toISOString();a.at=a.pxAt;kursErr='';
+      SET('assets',xs);return true;
+    }catch(e){kursErr=String(e.message||e);console.warn('Kurse',e);return false;}
+    finally{kursBusy=false;}
+  }
+  async function kursNow(){if(typeof toast==='function')toast('Kurse werden abgerufen …','success');const ok=await refreshDepot(true);if(typeof toast==='function')toast(ok?'Kurse aktualisiert':'Kurse gerade nicht abrufbar'+(kursErr?' ('+kursErr+')':''),ok?'success':'error');paintKonten();paintHome();}
+  async function assignTrade(id,sel){
+    const xs=DB('assets'),a=xs.find(x=>x&&!x.deleted&&x.kind==='depot'&&Array.isArray(x.positions)&&x.positions.length);const t=tx.find(x=>x.id===id);if(!a||!t)return;
+    let p;
+    if(sel==='__new'){const nm=(prompt('Welches Wertpapier? Name oder ISIN, z. B. Apple oder US0378331005')||'').trim();if(!nm){paintKonten();return;}p={name:nm,qty:0,value:0};try{await ovFind(p);}catch(e){}if(!p.ev){if(typeof toast==='function')toast('Nicht gefunden: '+nm,'error');paintKonten();return;}p.name=p.full||nm;a.positions.push(p);}
+    else p=a.positions[Number(sel)];
+    if(!p)return;
+    try{const q=await ovQuote(p);const n=Math.abs(t.amount)/q.px*(t.amount<0?1:-1);p.qty=(Number(p.qty)||0)+n;Object.assign(p,{px:q.px,pxAt:q.at,venue:q.venue,vname:q.vname});p.value=Math.round(p.qty*q.px*100)/100;
+      a.trades=a.trades||{};a.trades[id]={isin:p.isin||p.name,qty:n};a.value=depotSum(a);a.at=new Date().toISOString();SET('assets',xs);
+      if(typeof toast==='function')toast((t.amount<0?'Kauf':'Verkauf')+' '+p.name+' zugeordnet: '+(n>0?'+':'')+n.toLocaleString('de-DE',{maximumFractionDigits:3})+' Stk.','success');}
+    catch(e){if(typeof toast==='function')toast('Kurs nicht abrufbar, bitte später nochmal','error');}
+    paintKonten();paintHome();
+  }
+  function unassignTrade(id){
+    const xs=DB('assets'),a=xs.find(x=>x&&!x.deleted&&x.kind==='depot'&&Array.isArray(x.positions));if(!a||!a.trades||!a.trades[id])return;
+    const r=a.trades[id],p=a.positions.find(x=>(x.isin||x.name)===r.isin);
+    if(p){p.qty=(Number(p.qty)||0)-r.qty;if(p.px)p.value=Math.round(p.qty*p.px*100)/100;}
+    delete a.trades[id];a.value=depotSum(a);SET('assets',xs);paintKonten();paintHome();
+  }
+  function setQty(i){
+    const xs=DB('assets'),a=xs.find(x=>x&&!x.deleted&&x.kind==='depot'&&Array.isArray(x.positions));const p=a&&a.positions[i];if(!p)return;
+    const v=prompt('Stückzahl '+p.name+' (steht in der N26-App beim Wertpapier):',String(Number(p.qty||0).toLocaleString('de-DE',{maximumFractionDigits:6})));if(v==null)return;
+    const n=Number(String(v).replace(/\./g,'').replace(',','.'));if(!isFinite(n)||n<0){if(typeof toast==='function')toast('Ungültige Zahl','error');return;}
+    p.qty=n;if(p.px)p.value=Math.round(n*p.px*100)/100;a.value=depotSum(a);a.at=new Date().toISOString();SET('assets',xs);paintKonten();paintHome();
+  }
+
 
   /* ---------- American Express: Umsätze aus dem CSV-Export (Sammlung „amex“, ein Datensatz pro Umsatz) ---------- */
   const AXPAY=/zahlung.*erhalten|überweisung erhalten|ueberweisung erhalten|payment received|rücklastschrift|ruecklastschrift/i;
@@ -4691,6 +4757,7 @@ const BF=(()=>{
     if(logo&&!logo.src&&typeof LOGO!=='undefined')logo.src='data:image/png;base64,'+LOGO;
     paintHome();
     if(await load())paintHome();
+    if(await refreshDepot())paintHome();
   }
   function paintHome(){
     const T=totals();
@@ -4721,7 +4788,7 @@ const BF=(()=>{
     let h='';
     h+=`<div class="grp"><div class="lbl">Konten</div>`+(banks.length?banks.map(b=>L(b.name,'',eur(b.value,2),'',"BF.openAcc('"+b.key+"')")).join(''):'<div class="empty">Noch keine Bank verbunden</div>')+'</div>';
     const dep=A.filter(a=>a.kind==='depot');
-    h+=`<div class="grp"><div class="lbl">Investments</div>`+(dep.length?dep.map(a=>L(a.name,a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'',eur(a.value,2),'',"BF.openAcc('a:"+a.id+"')")).join(''):'<div class="empty">Noch kein Depot erfasst</div>')+'</div>';
+    h+=`<div class="grp"><div class="lbl">Investments</div>`+(dep.length?dep.map(a=>L(a.name,a.auto&&a.pxAt?'Kurse '+ago(a.pxAt):a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'',eur(a.value,2),'',"BF.openAcc('a:"+a.id+"')")).join(''):'<div class="empty">Noch kein Depot erfasst</div>')+'</div>';
     const oi=openInvoices(),AI=amexInfo();
     const dbt=A.filter(a=>a.kind==='schuld');
     h+=`<div class="grp"><div class="lbl">Schulden</div>`+(dbt.length?dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg',"BF.openAcc('a:"+a.id+"')")).join(''):L('Amex Kreditkarte',AI.n?'Umsätze bis '+new Date(AI.last+'T12:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'per CSV-Export','',"",'BF.openAcc(\'amex\')'))+'</div>';
@@ -4788,7 +4855,7 @@ const BF=(()=>{
   bindScrub(document.getElementById('nw-plot'),x=>showScrub(x),hideScrub);
 
   /* ---------- Konten ---------- */
-  async function renderKonten(){paintKonten();if(await load())paintKonten();}
+  async function renderKonten(){paintKonten();if(await load())paintKonten();if(await refreshDepot())paintKonten();}
   function openAcc(k){if(k)selAcc=k;showView('konten');window.scrollTo(0,0);const d=document.getElementById('k-detail');if(d&&window.innerWidth<800)setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'start'}),60);}
   function openInv(st){const f=document.getElementById('invoice-filter'),q=document.getElementById('invoice-search');if(f)f.value=st||'open';if(q)q.value='';showView('invoices');window.scrollTo(0,0);}
   function paintKonten(){
@@ -4798,7 +4865,7 @@ const BF=(()=>{
     let h='<div class="lbl">Bankkonten</div>';
     h+=banks.map(b=>item(b.key,b.name,(b.ok?'synchron '+ago(b.at):'Fehler'),eur(b.value,2),b.ok?'on':'off')).join('')||'<div class="empty">Noch keine Bank verbunden</div>';
     {const I=amexInfo();h+='<div class="lbl" style="margin-top:8px">Kreditkarte</div>'+item('amex','American Express',I.n?'Umsätze bis '+new Date(I.last+'T12:00').toLocaleDateString('de-DE'):'per CSV-Export',I.n?I.n+' Umsätze':'–',I.n?'on':'off');}
-    const grp=(kind,title)=>{const xs=A.filter(a=>a.kind===kind);return `<div class="lbl" style="margin-top:8px">${title}</div>`+(xs.length?xs.map(a=>item('a:'+a.id,a.name,'manuell · '+(a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE'):''),(kind==='schuld'?'− ':'')+eur(a.value,2),null,kind==='schuld')).join(''):`<div class="empty">Noch nichts erfasst</div>`);};
+    const grp=(kind,title)=>{const xs=A.filter(a=>a.kind===kind);return `<div class="lbl" style="margin-top:8px">${title}</div>`+(xs.length?xs.map(a=>item('a:'+a.id,a.name,a.auto&&a.pxAt?'Kurse automatisch · '+ago(a.pxAt):'manuell · '+(a.at?'Stand '+new Date(a.at).toLocaleDateString('de-DE'):''),(kind==='schuld'?'− ':'')+eur(a.value,2),null,kind==='schuld')).join(''):`<div class="empty">Noch nichts erfasst</div>`);};
     h+=grp('depot','Investments')+grp('sachwert','Sachwerte · zählen nicht zum Gesamtvermögen')+grp('schuld','Schulden');
     list.innerHTML=h;
     if(!selAcc)selAcc=banks[0]?banks[0].key:(A[0]?'a:'+A[0].id:null);
@@ -4834,12 +4901,16 @@ const BF=(()=>{
       const a=A.find(x=>'a:'+x.id===selAcc);
       if(a){
         const pos=Array.isArray(a.positions)?a.positions:[];
-        h=`<div class="row"><div><h2 style="font-size:18px">${esc(a.name)}</h2><div class="muted" style="font-size:13px;margin-top:2px">manuell gepflegt${a.at?' · Stand '+new Date(a.at).toLocaleDateString('de-DE'):''}</div></div><button type="button" class="lnk" onclick="BF.delAsset('${a.id}')">Entfernen</button></div>
+        const auto=a.kind==='depot'&&pos.length&&pos.some(p=>p.qty!=null),OT=a.kind==='depot'?openTrades(a):[];
+        h=`<div class="row"><div><h2 style="font-size:18px">${esc(a.name)}</h2><div class="muted" style="font-size:13px;margin-top:2px">${auto?`Kurse automatisch von onvista · zuletzt ${ago(a.pxAt)}`:'manuell gepflegt'+(a.at?' · Stand '+new Date(a.at).toLocaleDateString('de-DE'):'')}</div></div>${auto?`<button type="button" class="lnk" onclick="BF.kursNow()">Kurse abrufen</button>`:`<button type="button" class="lnk" onclick="BF.delAsset('${a.id}')">Entfernen</button>`}</div>
           <div class="ktiles"><div class="finset"><small class="muted">Wert</small><b class="num">${eur(a.value,2)}</b></div>${a.price?`<div class="finset"><small class="muted">Gekauft ${a.buyTx?'am '+new Date((tx.find(x=>x.id===a.buyTx)||{}).booked_at||a.since).toLocaleDateString('de-DE'):''}</small><b class="num">${eur(a.price,2)}</b></div>`:''}${Number(a.dep)>0?`<div class="finset"><small class="muted">Wertverlust</small><b class="num">${eur((Number(a.base)||0)*Number(a.dep)/100/12)}/Monat</b></div>`:''}</div>
           ${a.kind==='sachwert'?`<form class="kform" onsubmit="event.preventDefault();BF.setDep('${a.id}',this.d.value)"><label class="muted" for="kd-${a.id}" style="align-self:center;font-size:13px">Wertverlust in % pro Jahr</label><input id="kd-${a.id}" name="d" type="number" step="1" min="0" max="100" inputmode="numeric" value="${Number(a.dep)||0}"><button class="btn btn-ghost btn-sm" type="submit">Übernehmen</button></form>`:''}
-          ${pos.length?'<h2 style="margin-top:6px">Positionen</h2>'+pos.map(p=>`<div class="line"><span>${esc(p.name)}</span><span class="num" style="font-weight:600">${eur(p.value,2)}</span></div>`).join(''):''}
-          <h2 style="margin-top:18px">Wert aktualisieren</h2>
-          <form class="kform" onsubmit="event.preventDefault();BF.updAsset('${a.id}',this.v.value)"><label class="muted" for="kv-${a.id}" style="align-self:center;font-size:13px">Neuer Wert in €</label><input id="kv-${a.id}" name="v" type="number" step="0.01" inputmode="decimal" value="${Number(a.value)||0}"><button class="btn btn-primary btn-sm" type="submit">Speichern</button></form>`;
+          ${pos.length?'<h2 style="margin-top:6px">Positionen</h2>'+pos.map((p,i)=>{const ch=p.v0&&p.qty!=null?p.value-p.v0:null;
+            return `<div class="line"><div><div style="font-weight:600">${esc(p.name)}</div>${p.qty!=null?`<div class="muted" style="font-size:12px"><a href="#" class="an-nofix" onclick="event.preventDefault();BF.setQty(${i})">${Number(p.qty).toLocaleString('de-DE',{maximumFractionDigits:3})} Stk.</a> × ${eur(p.px,2)}${p.vname?' · '+esc(p.vname):''}${p.isin?' · '+esc(p.isin):''}</div>`:''}</div><div style="text-align:right"><div class="num" style="font-weight:600">${eur(p.value,2)}</div>${ch!=null&&Math.abs(ch)>=0.01?`<div class="num ${ch>=0?'pos':'neg'}" style="font-size:12px">${ch>=0?'+ ':'− '}${eur(Math.abs(ch),2)} seit ${new Date(a.qtyAt).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</div>`:''}</div></div>`;}).join(''):''}
+          ${OT.length?`<h2 style="margin-top:18px">Neue Käufe und Verkäufe zuordnen</h2><div class="muted" style="font-size:13px;margin:4px 0 6px">N26 sagt in der Buchung nicht, welches Wertpapier es war. Einmal zuordnen, dann rechnet die App die Stückzahl mit.</div>`+OT.map(t=>`<div class="line"><div><div style="font-weight:600">${t.amount<0?'Kauf':'Verkauf'} · ${eur(Math.abs(t.amount),2)}</div><div class="muted" style="font-size:12px">${new Date(t.booked_at).toLocaleDateString('de-DE')} · zählt bis dahin mit dem Kaufbetrag</div></div><select aria-label="Wertpapier" onchange="BF.assignTrade('${esc(t.id)}',this.value)"><option value="">Wertpapier wählen …</option>${pos.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}<option value="__new">Anderes Wertpapier …</option></select></div>`).join(''):''}
+          ${auto&&a.trades&&Object.keys(a.trades).length?`<div class="muted" style="font-size:12px;margin-top:10px">Zugeordnet: ${Object.entries(a.trades).map(([id,r])=>{const t=tx.find(x=>x.id===id);return t?`${new Date(t.booked_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})} ${eur(Math.abs(t.amount))} → ${esc((pos.find(p=>(p.isin||p.name)===r.isin)||{}).name||r.isin)} <a href="#" class="an-nofix" onclick="event.preventDefault();BF.unassignTrade('${esc(id)}')">rückgängig</a>`:'';}).filter(Boolean).join(' · ')}</div>`:''}
+          ${auto?`<div class="muted" style="font-size:12px;line-height:1.5;margin-top:14px">Die Stückzahlen wurden aus deinem Depotstand vom ${new Date(a.qtyAt).toLocaleDateString('de-DE')} berechnet. Weicht etwas von der N26-App ab, tippe auf die Stückzahl und trag die genaue Zahl ein.</div>`:`<h2 style="margin-top:18px">Wert aktualisieren</h2>
+          <form class="kform" onsubmit="event.preventDefault();BF.updAsset('${a.id}',this.v.value)"><label class="muted" for="kv-${a.id}" style="align-self:center;font-size:13px">Neuer Wert in €</label><input id="kv-${a.id}" name="v" type="number" step="0.01" inputmode="decimal" value="${Number(a.value)||0}"><button class="btn btn-primary btn-sm" type="submit">Speichern</button></form>`}`;
       }
     }
     h+=`<h2 style="margin-top:22px">Manuellen Wert hinzufügen</h2>
@@ -4913,7 +4984,7 @@ const BF=(()=>{
   // nach dem Login einmal laden
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
-  return {load,openAcc,openInv,importAmex,importAmexFile,amexBtn,amexSnooze,clearAmex,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;bank=t;tx=build();loadedAt=Date.now();},amexCovers,amexInfo}};
+  return {load,openAcc,openInv,kursNow,assignTrade,unassignTrade,setQty,refreshDepot,importAmex,importAmexFile,amexBtn,amexSnooze,clearAmex,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;bank=t;tx=build();loadedAt=Date.now();},amexCovers,amexInfo,openTrades:()=>openTrades(depotA())}};
 })();
 // ?n26=ok aus der Adresszeile entfernen
 if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
