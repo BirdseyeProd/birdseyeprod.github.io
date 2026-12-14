@@ -4002,7 +4002,7 @@ const PRIV=(()=>{
 })();
 PRIV.apply();
 /* ---------- Neue Version: holt sich die App selbst ---------- */
-const APP_VER='birdseye-shell-v38';
+const APP_VER='birdseye-shell-v39';
 (()=>{
   let busy=false,last=0;
   const safe=()=>!document.querySelector('.modal-overlay.open')&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
@@ -4027,12 +4027,11 @@ window.WELCOME=(()=>{
   const reduce=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   function count(el,to,fn,dur){if(!el)return;if(reduce()){el.textContent=fn(to);return;}const t0=performance.now(),D=dur||1100;(function st(t){const p=Math.min(1,(t-t0)/D),e=1-Math.pow(1-p,3);el.textContent=fn(to*e);if(p<1&&open)requestAnimationFrame(st);else el.textContent=fn(to);})(t0);}
   function rev(y){try{return DB('docs').filter(d=>d.type==='invoice'&&d.status==='paid'&&new Date(d.paidDate||d.date).getFullYear()===y).reduce((s,d)=>s+(+d.total||0),0);}catch(e){return 0;}}
-  /* Ein durchgehender Bogen, der sich in einer Bewegung füllt; die 25k-Schritte als feine Kerben */
+  /* Ein durchgehender Bogen ohne Unterbrechungen, der sich in einer Bewegung füllt */
   function ring(v,max){
     const n=Math.max(1,Math.round(max/STEP)),r=104,C=2*Math.PI*r,f=Math.max(0,Math.min(1,max?v/max:0));
     let h=`<circle class="wl-seg-bg" cx="120" cy="120" r="${r}"/>`;
     if(f>0)h+=`<circle class="wl-seg" cx="120" cy="120" r="${r}" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}" style="--to:${(C*(1-f)).toFixed(2)}"/>`;
-    for(let i=1;i<n;i++){const a=i/n*2*Math.PI,x1=120+(r-6)*Math.cos(a),y1=120+(r-6)*Math.sin(a),x2=120+(r+6)*Math.cos(a),y2=120+(r+6)*Math.sin(a);h+=`<line class="wl-tick" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;}
     $('wl-segs').innerHTML=h;
     const arc=document.querySelector('#wl-segs .wl-seg');if(!arc)return;
     if(reduce()){arc.style.strokeDashoffset='var(--to)';arc.classList.add('done');return;}
