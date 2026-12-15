@@ -4154,7 +4154,7 @@ const PRIV=(()=>{
 })();
 PRIV.apply();
 /* ---------- Neue Version: holt sich die App selbst ---------- */
-const APP_VER='birdseye-shell-v46';
+const APP_VER='birdseye-shell-v47';
 (()=>{
   let busy=false,last=0;
   const safe=()=>!document.querySelector('.modal-overlay.open')&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
@@ -5248,7 +5248,7 @@ const BF=(()=>{
     const AO=amexOpen();
     h+=`<div class="grp"><div class="lbl">Schulden</div>`+dbt.map(a=>L(a.name,'','− '+eur(a.value,2),'neg',"BF.openAcc('a:"+a.id+"')")).join('')+L('Amex Kreditkarte',AO?(AO.v?(AO.manual?'Saldo vom ':'noch offen seit ')+new Date(AO.since+'T12:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'alles beglichen'):'per CSV-Export',AO?(AO.v?'− '+eur(AO.v,2):'0,00 €'):'',AO&&AO.v?'neg':'','BF.openAcc(\'amex\')')+'</div>';
     $('where-body').innerHTML=h;
-    // Zu erledigen
+    // Zu erledigen & Neues (Neuigkeiten der App stehen in APPNEWS)
     const todo=[],due=amexDue(),today=new Date().setHours(0,0,0,0),TX=(DBo('rules')||{}).todoX||{};
     if(due)todo.push({k:'amex-'+due,ic:'⇪',t:`Amex-Umsätze für ${due} hochladen`,s:'CSV-Export aus der Amex-App oder von americanexpress.de',a:amexBtn('Hochladen','btn btn-primary btn-sm')+`<button type="button" class="btn btn-ghost btn-sm" onclick="BF.amexSnooze()">Später</button>`});
     const pend=tx.filter(t=>pending(t));
@@ -5258,9 +5258,10 @@ const BF=(()=>{
     const late=oi.map(d=>({d,age:d.date?Math.round((today-new Date(d.date+'T00:00').getTime())/DAY):0})).filter(x=>x.age>60).sort((a,b)=>b.age-a.age);
     late.slice(0,2).forEach(x=>todo.push({k:'late-'+x.d.id,ic:'!',t:`Rechnung ${x.d.number||''} · ${x.d.clientName||''} seit ${x.age} Tagen offen`,s:eur(x.d.total,2)+' · nachhaken?',a:`<button type="button" class="btn btn-ghost btn-sm" onclick="editDoc('${x.d.id}')">Öffnen</button>`}));
     if(late.length>2)todo.push({k:'latemore-'+late.length,ic:'!',t:`${late.length-2} weitere Rechnung${late.length-2===1?'':'en'} länger als 60 Tage offen`,s:'',a:`<button type="button" class="btn btn-ghost btn-sm" onclick="BF.openInv()">Alle</button>`});
-    try{if(typeof AN!=='undefined'&&AN.jobSuggest)AN.jobSuggest().slice(0,3).forEach(g=>{const n=g.txs.length,v=g.txs.reduce((a,t)=>a-t.amount,0);todo.push({k:'job-'+g.job.id+'-'+g.txs.map(t=>t.id).join('|').length+'-'+n,ic:'◆',t:`${n} Ausgabe${n===1?'':'n'} passen zu ${g.job.name}`,s:eur(v)+' im Arbeitszeitraum · gehören die zum Job?',a:`<button type="button" class="btn btn-ghost btn-sm" onclick="AN.job('${esc(g.job.id)}')">Ansehen</button>`});});}catch(e){console.warn(e);}
+    try{if(typeof AN!=='undefined'&&AN.jobSuggest)AN.jobSuggest().filter(g=>g.job.to>Date.now()-90*864e5).slice(0,3).forEach(g=>{const n=g.txs.length,v=g.txs.reduce((a,t)=>a-t.amount,0);todo.push({k:'job-'+g.job.id+'-'+g.txs.map(t=>t.id).join('|').length+'-'+n,ic:'◆',t:`${n} Ausgabe${n===1?' passt':'n passen'} zu ${g.job.name}`,s:eur(v)+' · '+(n===1?'gehört die':'gehören die')+' zum Job?',a:`<button type="button" class="btn btn-ghost btn-sm" onclick="AN.job('${esc(g.job.id)}')">Ansehen</button>`});});}catch(e){console.warn(e);}
+    APPNEWS.forEach(n=>todo.push({k:'news-'+n.id,ic:'✦',t:n.t,s:n.s,a:n.go?`<button type="button" class="btn btn-ghost btn-sm" onclick="showView('${n.go}')">Ansehen</button>`:''}));
     {const keep=todo.filter(x=>!TX[x.k]);todo.length=0;keep.forEach(x=>todo.push(x));}
-    $('home-todo').innerHTML=todo.length?`<div class="row"><h2>Zu erledigen</h2><span class="todo-n">${todo.length}</span></div>`+todo.map(x=>`<div class="todo"><div class="todo-ic">${x.ic}</div><div class="todo-t"><b>${esc(x.t)}</b>${x.s?`<span>${esc(x.s)}</span>`:''}</div><div class="todo-a">${x.a}</div><button type="button" class="todo-x" aria-label="Ausblenden" title="Ausblenden" onclick="BF.todoX(${esc(JSON.stringify(x.k))})">×</button></div>`).join(''):`<div class="todo-ok"><span class="todo-ic ok">✓</span><b>Alles erledigt</b><span class="muted">Keine offenen Aufgaben</span></div>`;
+    $('home-todo').innerHTML=todo.length?`<div class="row"><h2>Zu erledigen &amp; Neues</h2><span class="todo-n">${todo.length}</span></div>`+todo.map(x=>`<div class="todo"><div class="todo-ic">${x.ic}</div><div class="todo-t"><b>${esc(x.t)}</b>${x.s?`<span>${esc(x.s)}</span>`:''}</div><div class="todo-a">${x.a}</div><button type="button" class="todo-x" aria-label="Ausblenden" title="Ausblenden" onclick="BF.todoX(${esc(JSON.stringify(x.k))})">×</button></div>`).join(''):`<div class="todo-ok"><span class="todo-ic ok">✓</span><b>Alles erledigt</b><span class="muted">Keine offenen Aufgaben</span></div>`;
     $('home-todo').classList.toggle('done',!todo.length);
     if(window.WELCOME)WELCOME.feed({net:T.net,todo:todo.length});
     {const rc=$('home-recap');if(rc){let h='';try{if(typeof AN!=='undefined')h=AN.recap();}catch(e){console.warn(e);}rc.innerHTML=h;rc.hidden=!h;}}
@@ -5449,6 +5450,10 @@ const BF=(()=>{
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home'||currentView==='start')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
   const gid=id=>document.getElementById(id);
+  /* Neuigkeiten der App – neueste zuerst; verschwinden mit × */
+  const APPNEWS=[
+    {id:'v47-belege',t:'Neu: Belege',s:'Kassenbon fotografieren oder PDF hochladen, Bankbuchung antippen – fertig. Belege eines Jobs gibt es beim Rechnungschreiben als ZIP.',go:'belege'},
+  ];
   function todoX(k){const r=DBo('rules')||{};r.todoX=r.todoX||{};r.todoX[k]=Date.now();SET('rules',r);paintHome();}
   return {todoX,load,setAmexBal,openAcc,openInv,kursNow,assignTrade,unassignTrade,setQty,refreshDepot,importAmex,importAmexFile,amexBtn,amexSnooze,clearAmex,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;bank=t;tx=build();loadedAt=Date.now();},amexCovers,amexInfo,openTrades:()=>openTrades(depotA())}};
 })();
@@ -5891,7 +5896,7 @@ const AN=(()=>{
   const MONN={jan:0,januar:0,feb:1,februar:1,'mär':2,'märz':2,maerz:2,mar:2,march:2,apr:3,april:3,mai:4,may:4,jun:5,juni:5,june:5,jul:6,juli:6,july:6,aug:7,august:7,sep:8,sept:8,september:8,okt:9,oct:9,oktober:9,october:9,nov:10,november:10,dez:11,dec:11,dezember:11,december:11};
   function jobDates(d){
     const base=new Date((d.date||'')+'T12:00'),hasB=!isNaN(base),by=hasB?base.getFullYear():now.getFullYear();
-    const txt=[d.project,d.subject,d.title,d.notes,...(d.lines||[]).map(l=>[l.title,l.desc,l.date].join(' '))].filter(Boolean).join(' \n ');
+    const txt=[d.project,d.subject,d.title,...(d.lines||[]).filter(l=>!l.hidden).map(l=>[l.title,l.desc,l.time,l.date].join(' '))].filter(Boolean).join(' \n ');
     const out=[];
     const mk=(dd,mm,yy)=>{if(dd<1||dd>31||mm<0||mm>11)return null;const y=yy==null?by:(yy<100?2000+yy:yy);let x=new Date(y,mm,dd,12);if(x.getMonth()!==mm)return null;if(yy==null&&hasB&&x.getTime()>base.getTime()+60*DAY)x=new Date(y-1,mm,dd,12);return x.getTime();};
     let m;const re1=/(\d{1,2})\.\s*(?:(\d{1,2})\.)?\s*(?:[-–—]|bis)\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4}|\d{2}(?!\d))?/g;
@@ -5905,17 +5910,22 @@ const AN=(()=>{
     while((m=re4.exec(txt))){const mm=MONN[m[1].toLowerCase()];if(mm==null)continue;const y=m[4]?+m[4]:null;const a=mk(+m[2],mm,y);if(a)out.push(a);if(m[3]){const b=mk(+m[3],mm,y);if(b)out.push(b);}}
     const re3=/(\d{1,2})\.?\s*(?:(?:[-–]|bis)\s*(\d{1,2})\.?\s*)?(januar|jan|februar|feb|märz|maerz|mär|march|mar|april|apr|mai|may|juni|june|jun|juli|july|jul|august|aug|september|sept|sep|oktober|october|okt|oct|november|nov|dezember|december|dez|dec)\b\.?\s*(\d{4})?/gi;
     while((m=re3.exec(txt))){const mm=MONN[m[3].toLowerCase()];if(mm==null)continue;const y=m[4]?+m[4]:null;const a=mk(+m[1],mm,y);if(a)out.push(a);if(m[2]){const b=mk(+m[2],mm,y);if(b)out.push(b);}}
-    const ok=out.filter(x=>!hasB||(x<=base.getTime()+45*DAY&&x>=base.getTime()-365*DAY)).sort((a,b)=>a-b);
-    if(!ok.length)return null;
-    const mx=ok[ok.length-1],cl=ok.filter(x=>x>=mx-45*DAY);
-    return {from:cl[0],to:mx};
+    const inR=x=>!hasB||(x<=base.getTime()+45*DAY&&x>=base.getTime()-365*DAY);
+    const ok=out.filter(inR).sort((a,b)=>a-b);
+    if(ok.length){const mx=ok[ok.length-1],cl=ok.filter(x=>x>=mx-21*DAY);return {from:cl[0],to:mx,exact:mx-cl[0]<=14*DAY};}
+    // nur Monat angegeben („Feb 2026“): ganzer Monat, aber ungenau – dann nur Drehort-Treffer vorschlagen
+    const reM=new RegExp('\\b('+MN+')\\.?\\s*(\\d{4})\\b','gi'),ms=[];
+    while((m=reM.exec(txt))){const mm=MONN[m[1].toLowerCase()];if(mm==null)continue;const a=new Date(+m[2],mm,1,12).getTime();if(inR(a)||inR(new Date(+m[2],mm+1,0,12).getTime()))ms.push([+m[2],mm]);}
+    if(!ms.length)return null;
+    ms.sort((a,b)=>a[0]*12+a[1]-(b[0]*12+b[1]));const f=ms[0],l=ms[ms.length-1];
+    return {from:new Date(f[0],f[1],1,12).getTime(),to:new Date(l[0],l[1]+1,0,12).getTime(),exact:false,month:true};
   }
   let JC=null,JK=null;
   function jobs(){
     const raw=localStorage.getItem('bs_docs')||'[]';if(raw===JK&&JC)return JC;
     let D=[];try{D=JSON.parse(raw)||[];}catch(e){}
     const cnt={};
-    JC=D.filter(d=>d&&d.type==='invoice'&&!d.deleted).map(d=>{const p=jobDates(d),base=(d.clientName||'Job').trim();return {id:d.id,no:d.number||'',client:d.clientName||'',project:(d.project||'').trim(),base,from:p?p.from:null,to:p?p.to:null,locs:(d.locations||[]).map(l=>l&&(l.name||'')).filter(Boolean),date:d.date||'',status:d.status||''};});
+    JC=D.filter(d=>d&&d.type==='invoice'&&!d.deleted).map(d=>{const p=jobDates(d),base=(d.clientName||'Job').trim();return {id:d.id,no:d.number||'',client:d.clientName||'',project:(d.project||'').trim(),base,from:p?p.from:null,to:p?p.to:null,exact:!!(p&&p.exact),month:!!(p&&p.month),locs:(d.locations||[]).map(l=>l&&(l.name||'')).filter(Boolean),date:d.date||'',status:d.status||''};});
     JC.forEach(j=>{j.name=j.base+(j.project?' · '+j.project:'');cnt[j.name]=(cnt[j.name]||0)+1;});
     JC.forEach(j=>{if(cnt[j.name]>1)j.name+=' · '+(j.no||j.date);});
     JK=raw;return JC;
@@ -5923,20 +5933,24 @@ const AN=(()=>{
   const jobById=id=>jobs().find(j=>j.id===id)||null;
   const isJobCat=c=>jobs().some(j=>j.name===c);
   const fmtD=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
-  const jobPer=j=>j.from?(j.from===j.to?fmtD(j.from):new Date(j.from).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+'–'+fmtD(j.to)):'Zeitraum nicht erkannt';
-  /* Im Arbeitszeitraum kommt fast alles als Vorschlag in Frage – nur eindeutig Privates und laufende Fixkosten nicht */
-  const NOJOB=new Set(['Essen & Alltag','Versicherungen','Steuern & Abgaben','Gesundheit & Sport','Krypto','Amex-Abrechnung','Bankgebühren','Bargeld','Software & Abos','Telefon & Internet','Freizeit & Kultur','Shopping']);
-  /* Vorschläge: Ausgaben im Arbeitszeitraum (2 Tage davor bis 2 danach) in produktionstypischen Kategorien;
-     Flüge und Hotels auch früher, wenn der Drehort im Text steht. Nur zum Bestätigen – nichts wird still zugeordnet. */
+  const jobPer=j=>j.month?(()=>{const a=new Date(j.from),b=new Date(j.to);return MONL[a.getMonth()]+(a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()?'':' – '+MONL[b.getMonth()])+' '+b.getFullYear();})():j.from?(j.from===j.to?fmtD(j.from):new Date(j.from).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+'–'+fmtD(j.to)):'Zeitraum nicht erkannt';
+  /* Vorschläge – lieber wenige, die stimmen:
+     1) Drehtage genau bekannt (max. 2 Wochen): Buchungen am Drehtag ±1 Tag, nur in produktionstypischen Kategorien
+     2) Drehort steht im Buchungstext (Hotel, Flug, Mietwagen …): bis 6 Wochen vorher, nur Reise-/Mobilitätsausgaben
+     Nur Monat bekannt → nur Regel 2. Nichts wird still zugeordnet. */
+  const JOBCATS=new Set(['Crew & Freelancer','Equipment & Technik','Reisen','Fahrzeug & Mobilität','Restaurants & Cafés']);
+  const TRAVEL=/hotel|hostel|airbnb|booking\.com|expedia|motel|resort|lufthansa|eurowings|ryanair|easyjet|condor|airline|airways|\bair\b|\bflug|flight|\bbahn\b|\bdb\b|flixbus|train|hertz|sixt|europcar|avis|enterprise|rental|mietwagen|taxi|uber|bolt|tankstelle|\bshell\b|\baral\b|\besso\b/i;
   function jobSuggest(){
-    const r=R(),as=r.job||{},no=r.jobNo||{},st=r.scopeTx||{},J=jobs().filter(j=>j.from&&j.to>now.getTime()-550*DAY);
+    const r=R(),as=r.job||{},no=r.jobNo||{},st=r.scopeTx||{},J=jobs().filter(j=>j.from&&j.to>now.getTime()-365*DAY);
     if(!J.length)return [];
-    const FK=new Set(fixed().map(f=>f.key)),O=T().filter(t=>t.amount<0&&real(t)&&!as[t.id]&&st[t.id]!=='p'&&!FK.has(fkey(t))&&!NOJOB.has(cat(t)));
+    const FK=new Set(fixed().map(f=>f.key)),O=T().filter(t=>t.amount<0&&real(t)&&!as[t.id]&&st[t.id]!=='p'&&!FK.has(fkey(t)));
     const res=[];
-    J.forEach(j=>{const a=j.from-2*DAY,b=j.to+2*DAY+DAY-1,locRe=j.locs.length?new RegExp(j.locs.map(l=>l.split(/[,(]/)[0].trim()).filter(x=>x.length>2).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')||'^$','i'):null;
-      const txs=O.filter(t=>{if(no[t.id+'|'+j.id])return false;const d=dt(t).getTime(),c=cat(t);
-        if(d>=a&&d<=b)return true;
-        if(locRe&&d>=j.from-60*DAY&&d<=b&&locRe.test([t.counterparty,t.description,t.reference].join(' ')))return true;
+    J.forEach(j=>{const a=j.from-DAY,b=j.to+2*DAY-1;
+      const locs=j.locs.map(l=>l.split(/[,(]/)[0].trim()).filter(x=>x.length>2).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+      const locRe=locs.length?new RegExp('\\b('+locs.join('|')+')','i'):null;
+      const txs=O.filter(t=>{if(no[t.id+'|'+j.id])return false;const d=dt(t).getTime(),c=cat(t),tx=[t.counterparty,t.description,t.reference].join(' ');
+        if(j.exact&&d>=a&&d<=b&&JOBCATS.has(c))return true;
+        if(locRe&&d>=j.from-42*DAY&&d<=b&&locRe.test(tx)&&(c==='Reisen'||c==='Fahrzeug & Mobilität'||TRAVEL.test(tx)))return true;
         return false;});
       if(txs.length)res.push({job:j,txs:txs.sort((x,y)=>dt(x)-dt(y))});});
     // eine Buchung nur beim nächstgelegenen Job vorschlagen
