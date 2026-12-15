@@ -4157,7 +4157,7 @@ const PRIV=(()=>{
 })();
 PRIV.apply();
 /* ---------- Neue Version: holt sich die App selbst ---------- */
-const APP_VER='birdseye-shell-v50';
+const APP_VER='birdseye-shell-v51';
 (()=>{
   let busy=false,last=0;
   const safe=()=>!document.querySelector('.modal-overlay.open')&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
@@ -4716,7 +4716,7 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .an-li-v small{display:block;font-size:10.5px;font-weight:500;color:var(--muted)}
 .an-tx .an-txr{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .an-tx select{font:inherit;font-size:11px;color:var(--muted);background:var(--bg);border:0;border-radius:8px;padding:3px 6px;box-shadow:var(--sh-in-sm);max-width:170px}
-.an-fsec+.an-fsec{margin-top:26px}.an-fsec>.row h2{margin:0}.an-fgroup .line>.num{white-space:nowrap;margin-left:12px}
+.an-fgroup .line>.num{white-space:nowrap;margin-left:12px}
 .an-fgroup{margin-top:16px}
 .an-fgroup em{font-style:normal;font-size:12px;font-weight:600;margin-left:4px}
 .an-nofix{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
@@ -6326,25 +6326,20 @@ const AN=(()=>{
     const F=fixed(),fsum=F.reduce((s,f)=>s+f.amt,0);
     const ms=months(now.getFullYear()),avgOut=ms.length?sumO(outs(now.getFullYear()))/ms.length:0;
     const due=F.filter(f=>!f.paidNow&&f.day>now.getDate()&&(!(f.per>1)||f.mon==null||(f.mon+f.per)%12===now.getMonth())).sort((a,b)=>a.day-b.day);
-    /* Monatliche und jährliche (bzw. seltenere) Fixkosten getrennt */
-    const fy=R().fixYr||{},inY=f=>f.per>1||!!fy[f.key];
-    const M=F.filter(f=>!inY(f)),Y=F.filter(inY),yAmt=f=>f.per>1?f.full*12/f.per:f.amt*12;
-    const mSum=M.reduce((s,f)=>s+f.amt,0),ySum=Y.reduce((s,f)=>s+yAmt(f),0);
+    /* Jährliche (bzw. seltenere) Fixkosten zeigen in der Liste den vollen Betrag, nicht ein Zwölftel */
+    const fy=R().fixYr||{},inY=f=>f.per>1||!!fy[f.key],yAmt=f=>f.per>1?f.full*12/f.per:f.amt*12;
     const line=(f,yr)=>`<div class="line"><div><div style="font-weight:600">${esc(f.name)}${f.chg?` <em class="${f.chg>0?'neg':'pos'}">${f.chg>0?'+':'−'} ${eur(Math.abs(f.chg),2)} seit ${f.since}</em>`:''}${f.manual?' <span class="tag">von dir</span>':f.months===3?' <span class="tag">neu erkannt</span>':''}</div><div class="muted" style="font-size:12px">${f.name!==f.orig?esc(f.orig)+' · ':''}${f.per>1?(f.per===12?'jährlich':f.per===3?'vierteljährlich':f.per===6?'halbjährlich':'alle '+f.per+' Monate')+' '+eur(f.full,2):'monatlich'} · zuletzt am ${f.day}.${f.per>1&&f.mon!=null?' '+MONL[f.mon]:''} · ${f.src} · <a href="#" class="an-nofix" data-fixren="${esc(f.key)}" data-cur="${esc(f.name)}">umbenennen</a> · <a href="#" class="an-nofix" data-nofix="${esc(f.key)}">keine Fixkosten</a></div></div><span class="num" style="font-weight:600">${eur(yr?yAmt(f):f.amt,2)}</span></div>`;
-    const groups={};M.forEach(f=>(groups[f.cat]=groups[f.cat]||[]).push(f));
-    const mRows=Object.entries(groups).sort((a,b)=>b[1].reduce((s,f)=>s+f.amt,0)-a[1].reduce((s,f)=>s+f.amt,0)).map(([c,l])=>
-      `<div class="an-fgroup"><div class="row"><span class="lbl">${esc(c)}</span><b class="num">${eur(l.reduce((s,f)=>s+f.amt,0),2)}</b></div>${(LSORT.v==='d'?l.slice().sort((a,b)=>a.day-b.day):l).map(f=>line(f,false)).join('')}</div>`).join('');
-    const yRows=(LSORT.v==='d'?Y.slice().sort((a,b)=>(a.per>1?a.mon??0:-1)-(b.per>1?b.mon??0:-1)||a.day-b.day):Y.slice().sort((a,b)=>yAmt(b)-yAmt(a))).map(f=>line(f,true)).join('');
-    const rows=(M.length?`<div class="an-fsec"><div class="row"><h2>Monatlich</h2><b class="num">${eur(mSum,2)} <span class="muted" style="font-weight:500;font-size:12px">pro Monat</span></b></div>${mRows}</div>`:'')+
-      (Y.length?`<div class="an-fsec"><div class="row"><h2>Jährlich</h2><b class="num">${eur(ySum,2)} <span class="muted" style="font-weight:500;font-size:12px">pro Jahr</span></b></div><div class="an-fgroup">${yRows}</div></div>`:'');
+    /* Summe über einer Kategorie passend zu den Zeilen; gemischt (monatlich + jährlich) als Monatswert */
+    const gSum=l=>{const ny=l.filter(inY).length;return ny===l.length?eur(l.reduce((s,f)=>s+yAmt(f),0),2):ny?eur(l.reduce((s,f)=>s+f.amt,0),2)+' <span class="muted" style="font-weight:500;font-size:12px">pro Monat</span>':eur(l.reduce((s,f)=>s+f.amt,0),2);};
+    const groups={};F.forEach(f=>(groups[f.cat]=groups[f.cat]||[]).push(f));
+    const rows=Object.entries(groups).sort((a,b)=>b[1].reduce((s,f)=>s+f.amt,0)-a[1].reduce((s,f)=>s+f.amt,0)).map(([c,l])=>
+      `<div class="an-fgroup"><div class="row"><span class="lbl">${esc(c)}</span><b class="num">${gSum(l)}</b></div>${(LSORT.v==='d'?l.slice().sort((a,b)=>a.day-b.day):l).map(f=>line(f,inY(f))).join('')}</div>`).join('');
     return `<div class="an-grid"><section class="fcard an-wide2"><div class="row"><div class="lbl">Fixkosten</div><div class="row-r"><span class="muted" style="font-size:12px">${LSORT.v==='d'?'nach Abbuchungstag':'nach Betrag'}</span>${sortCtl()}</div></div>${rows||'<div class="empty">Noch keine wiederkehrenden Abbuchungen erkannt. Dafür braucht es mindestens drei Monate Bankdaten.</div>'}
       ${(()=>{const inF=new Set(F.map(f=>f.key)),c={};T().filter(t=>t.amount<0&&real(t)&&dt(t)>=new Date(now.getFullYear()-1,now.getMonth(),1)).forEach(t=>{const k=fkey(t);if(inF.has(k))return;(c[k]=c[k]||{n:name(t),l:[]}).l.push(Math.abs(t.amount));});
         const opts=Object.entries(c).filter(([k,v])=>v.l.length>=2||Math.max(...v.l)>=50).sort((a,b)=>b[1].l.length-a[1].l.length||Math.max(...b[1].l)-Math.max(...a[1].l)).slice(0,80);
         return opts.length?`<div class="an-fadd"><label for="an-fadd" class="lbl">Fehlt ein Vertrag?</label><select id="an-fadd" data-fixadd="1"><option value="">Händler auswählen …</option>${opts.map(([k,v])=>{const a=v.l.slice().sort((x,y)=>x-y);return `<option value="${esc(k)}">${esc(v.n)} · ${v.l.length}× · typisch ${eur(a[Math.floor(a.length/2)],2)}</option>`;}).join('')}</select></div>`:'';})()}
       <div class="muted an-hint">Erkannt wird, was mindestens drei Monate lang mit ähnlichem Betrag abgebucht wurde, auch über Amex, sobald die Umsätze importiert sind. Unregelmäßig abgebuchte Verträge fügst du oben selbst hinzu.</div></section>
-      <div class="an-side"><section class="fcard"><div class="lbl">Monatliche Fixkosten</div><div class="an-big num">${eur(mSum,2)}</div><div class="muted" style="font-size:13px">${M.length} Vertr${M.length===1?'ag':'äge'} · ${eur(mSum*12)} im Jahr</div></section>
-      <section class="fcard"><div class="lbl">Jährliche Fixkosten</div><div class="an-big num">${eur(ySum,2)}</div><div class="muted" style="font-size:13px">${Y.length} Vertr${Y.length===1?'ag':'äge'}${Y.length?' · '+Y.slice().sort((a,b)=>(a.per>1?a.mon??0:-1)-(b.per>1?b.mon??0:-1)).map(f=>esc(f.name)+(f.per>1&&f.mon!=null?' im '+MONL[f.mon]:' · monatlich abgebucht')).join(', '):''}</div></section>
-      <section class="fcard"><div class="lbl">Fixkosten insgesamt</div><div class="an-big num">${eur(mSum*12+ySum)}</div><div class="muted" style="font-size:13px">im Jahr${avgOut?` · ${Math.round(fsum/avgOut*100)} % deiner Ausgaben`:''}</div></section>
+      <div class="an-side"><section class="fcard"><div class="lbl">Fixkosten pro Monat</div><div class="an-big num">${eur(fsum,2)}</div><div class="muted" style="font-size:13px">${F.length} Vertr${F.length===1?'ag':'äge'} · ${eur(fsum*12)} im Jahr${avgOut?` · ${Math.round(fsum/avgOut*100)} % deiner Ausgaben`:''}</div></section>
       <section class="fcard"><div class="row"><h2>Noch fällig im ${MONL[now.getMonth()]}</h2><b class="num">${eur(due.reduce((s,f)=>s+(f.per>1?f.full:f.amt),0),2)}</b></div>${due.map(f=>`<div class="line"><span>${String(f.day).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}. ${esc(f.name)}</span><span class="num">${eur(f.per>1?f.full:f.amt,2)}</span></div>`).join('')||'<div class="empty">Alles für diesen Monat ist schon abgebucht.</div>'}</section></div></div>`;
   }
 
