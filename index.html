@@ -847,7 +847,7 @@ body.dark .wl-logo{filter:brightness(0) invert(1) opacity(.92)}
   .wl-ringwrap{grid-column:2;grid-row:2/7;margin:0;align-self:center}
   .wl-ring{width:360px}.wl-pct{font-size:60px}.wl-goal{font-size:13px}
   .wl-trio{grid-column:1;margin-top:34px}.wl-k{padding:18px 16px}.wl-k b{font-size:20px}
-  .wl-note{grid-column:1}
+  .wl-note,.wl-todo{grid-column:1}
   .wl-cta{grid-column:1;padding-top:30px;margin-top:0}.wl-cta button{width:auto;padding:0 30px;display:inline-flex}
 }
 @media (min-width:900px) and (max-height:700px){.wl-in{align-content:start}}
@@ -934,59 +934,30 @@ body.dark .wl-logo{filter:brightness(0) invert(1) opacity(.92)}
   .sync-chip .eye-btn{width:32px;height:32px}
   .an-li[data-tx]:hover,.line.lk[role=button]:hover{background:none}
 }
-/* ===== Übersicht als Wischleiste ===== */
+/* ===== Übersicht: einfach untereinander ===== */
 .main{min-width:0}
-.hs-track{contain:inline-size}
-.hs{position:relative;margin:0 -34px 8px}
-.hs-track{display:flex;gap:20px;overflow-x:auto;overflow-y:hidden;transition:height .35s var(--ease);scroll-snap-type:x mandatory;scroll-padding-left:34px;padding:6px 34px 22px;scrollbar-width:none;-webkit-overflow-scrolling:touch;align-items:flex-start;overscroll-behavior-x:contain}
-.hs-track::-webkit-scrollbar{display:none}
-.hs-track:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
-.hs-slide{flex:0 0 calc((100% - 20px)/2 - 34px);scroll-snap-align:start;margin:0!important;min-width:0}
-.hs-slide.hs-wide{flex-basis:calc((100% - 20px)/2 - 34px)}
-.hs-slide[hidden]{display:none}
-.hs-slide .nw-val{margin-top:6px}
-.hs-nav{position:absolute;top:calc(50% - 30px);width:44px;height:44px;border:0;border-radius:50%;background:var(--bg);box-shadow:var(--sh-out);color:var(--text);font-size:22px;line-height:1;cursor:pointer;z-index:3;transition:opacity .2s}
-.hs-nav.prev{left:12px}.hs-nav.next{right:12px}
-.hs-nav:disabled{opacity:0;pointer-events:none}
-.hs-nav:focus-visible{outline:2px solid var(--orange)}
-.hs-dots{display:flex;justify-content:center;gap:8px;margin-top:-6px}
-.hs-dots button{width:8px;height:8px;padding:0;border:0;border-radius:4px;background:var(--seg);cursor:pointer;transition:width .25s var(--ease),background .25s}
-.hs-dots button.on{width:22px;background:var(--orange)}
-.hs-dots button:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
-.home-mhead{margin:30px 4px 14px;gap:14px;flex-wrap:wrap}
-.hm-per{display:flex;align-items:center;gap:8px}
-.hm-per h2{min-width:150px;text-align:center;font-size:22px}
-.hm-per .an-arr{width:38px;height:38px;border:0;border-radius:12px;background:var(--bg);box-shadow:var(--sh-out-sm);color:var(--text);font-size:20px;cursor:pointer}
-.hm-per .an-arr:disabled{opacity:.3;box-shadow:none;cursor:default}
-.home-sum{margin-bottom:24px}
-.hg-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.hg-n{padding:16px 18px;border-radius:16px;box-shadow:var(--sh-in-sm);cursor:pointer;min-width:0}
-.hg-n small{display:block;font-size:12.5px;color:var(--muted)}
-.hg-n b{display:block;font-size:26px;font-weight:700;margin-top:6px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hg-n span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
-.hg-n:focus-visible,.hg-c:focus-visible{outline:2px solid var(--orange)}
-.hg-sec{margin-top:24px}
-.hg-bar{display:flex;gap:3px;height:14px;border-radius:8px;overflow:hidden;margin:4px 0 14px}
+.hm-sec{margin-bottom:22px}
+.hm-sec .nw-val{margin-top:6px}
+@media (max-width:760px){.hm-sec{margin-bottom:14px}}
+/* Zu erledigen auf der Startseite */
+.wl-todo{margin-top:16px;padding:6px 16px 4px;border-radius:18px;background:var(--bg);box-shadow:var(--sh-out)}
+.wl-todo[hidden]{display:none}
+.wl-todo .row h2{font-size:15px}
+.wl-todo .todo{padding:12px 0}
+.wl-todo .todo-t b{font-size:14px}
+.todo-x{all:unset;cursor:pointer;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--muted);flex:none}
+.todo-x:hover{color:var(--text);box-shadow:var(--sh-in-sm)}.todo-x:focus-visible{outline:2px solid var(--orange)}
+/* Analytics: Wofür das Geld rausging */
+.hg-bar{display:flex;gap:3px;height:14px;border-radius:8px;overflow:hidden;margin:14px 0 14px}
 .hg-bar i{display:block;min-width:4px}
 .hg-leg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}
-.hg-c{display:grid;grid-template-columns:10px minmax(0,1fr) auto 44px;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.hg-c{display:grid;grid-template-columns:10px minmax(0,1fr) auto 44px;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:14px}
 .hg-c[role=button]{cursor:pointer}.hg-c[role=button]:hover span{color:var(--orange)}
+.hg-c:focus-visible{outline:2px solid var(--orange)}
 .hg-c i{width:10px;height:10px;border-radius:3px}
 .hg-c span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hg-c em{font-style:normal;color:var(--muted);font-size:12px;text-align:right}
-.hg-more{margin-top:18px;text-align:right}
-.todo-x{all:unset;cursor:pointer;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--muted);flex:none}
-.todo-x:hover{color:var(--text);box-shadow:var(--sh-in-sm)}.todo-x:focus-visible{outline:2px solid var(--orange)}
-@media (max-width:1100px){.hs{margin:0 -28px 8px}.hs-track{scroll-padding-left:28px;padding-left:28px;padding-right:28px}.hs-slide,.hs-slide.hs-wide{flex-basis:calc(72% - 28px)}}
-@media (max-width:760px){
-  .hs{margin:0 -14px 6px}.hs-track{gap:12px;scroll-padding-left:14px;padding:4px 14px 18px}
-  .hs-slide,.hs-slide.hs-wide{flex-basis:calc(100% - 42px)}
-  .hs-nav{display:none}
-  .hg-nums{grid-template-columns:1fr 1fr;gap:10px}.hg-n:last-child{grid-column:1/-1}.hg-n{padding:14px}.hg-n b{font-size:22px}
-  .hg-leg{grid-template-columns:1fr}.hg-c{font-size:15px}
-  .home-mhead{margin-top:22px}.hm-per h2{min-width:0;flex:1;font-size:21px}.hm-per{flex:1}.home-mhead .an-sw{width:100%}
-}
-@media (pointer:coarse){.hs-nav{display:none}}
+@media (max-width:760px){.hg-leg{grid-template-columns:1fr}.hg-c{font-size:15px}}
 @media (max-width:900px){.todo{position:relative;padding-right:34px}.todo-x{position:absolute;top:8px;right:-4px}}
 .chip-gear{all:unset;display:none;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .chip-gear svg{width:16px;height:16px}.chip-gear:active{box-shadow:var(--sh-in-sm)}.chip-gear:focus-visible{outline:2px solid var(--orange)}
@@ -1215,7 +1186,8 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
       <button type="button" class="wl-k" onclick="WELCOME.go('analytics')"><span class="wl-l" id="wl-mon-l">Monat</span><b class="num" id="wl-mon">–</b></button>
       <button type="button" class="wl-k" onclick="WELCOME.go('analytics')"><span class="wl-l" id="wl-yr-l">Gewinn</span><b class="num" id="wl-yr">–</b></button>
     </div>
-    <button type="button" class="wl-note wl-a" style="--d:.4s" id="wl-note" onclick="WELCOME.go('todo')"><i></i><span id="wl-note-t"></span></button>
+    <button type="button" class="wl-note wl-a" style="--d:.4s" id="wl-note" onclick="WELCOME.go('analytics')"><i></i><span id="wl-note-t"></span></button>
+    <section class="home-todo wl-todo wl-a" style="--d:.45s" id="home-todo" aria-label="Zu erledigen"></section>
     <div class="wl-cta wl-a" style="--d:.5s"><button type="button" id="wl-go" onclick="WELCOME.go('home')">Zur Übersicht <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
   </div>
 </div>
@@ -1225,29 +1197,20 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
       <div class="home-sync" id="home-sync"><i></i><span>Lade Konten…</span></div>
       <button type="button" class="home-gear" aria-label="Einstellungen" onclick="showView('settings')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </div>
-    <div class="hs" id="hs">
-      <div class="hs-track" id="hs-track" tabindex="0" aria-label="Übersicht – zum Blättern wischen">
-        <section class="fcard hs-slide" data-h="Vermögen">
-          <div class="lbl">Gesamtvermögen</div>
-          <div class="nw-val num" id="nw-val">–</div>
-          <div class="nw-delta" id="nw-delta"></div>
-          <div class="nw-split" id="nw-split"></div>
-        </section>
-        <section class="fcard hs-slide hs-wide" data-h="Monat für Monat">
-          <div class="hb-head"><div class="lbl">Monat für Monat · <span id="hb-y"></span></div><div class="nw-range" id="hb-scope" role="group" aria-label="Bereich"><button type="button" data-s="a" class="active">Alles</button><button type="button" data-s="b">Business</button><button type="button" data-s="p">Privat</button></div></div>
-          <div id="hb-body"></div>
-          <div class="an-legend hb-legend" id="hb-legend"></div>
-        </section>
-        <section class="fcard hs-slide home-todo" id="home-todo" data-h="Zu erledigen"></section>
-        <section class="fcard hs-slide home-recap" id="home-recap" data-h="Rückblick" hidden></section>
-        <section class="fcard hs-slide" data-h="Offene Rechnungen"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Alle</button></div><div class="oi-sum" id="home-open-sum"></div><div id="home-open"></div></section>
-        <section class="fcard hs-slide" id="home-where" data-h="Wo dein Geld liegt"><div class="row"><h2>Wo dein Geld liegt</h2><button type="button" class="lnk" onclick="showView('konten')">Konten</button></div><div id="where-body"></div></section>
-      </div>
-      <button type="button" class="hs-nav prev" id="hs-prev" aria-label="Zurück">‹</button><button type="button" class="hs-nav next" id="hs-next" aria-label="Weiter">›</button>
-      <div class="hs-dots" id="hs-dots" role="tablist" aria-label="Seiten"></div>
-    </div>
-    <div class="home-mhead"><div class="hm-per"><button type="button" class="an-arr" id="mon-prev" aria-label="Zurück">‹</button><h2 id="mon-title">Dezember</h2><button type="button" class="an-arr" id="mon-next" aria-label="Weiter">›</button></div><div class="an-sw" id="mon-range" role="group" aria-label="Zeitraum" style="--n:2;--i:0"><i class="an-sw-k" aria-hidden="true"></i><button type="button" data-p="m" class="active">Monat</button><button type="button" data-p="y">Jahr</button></div></div>
-    <section class="fcard home-sum" id="home-sum"></section>
+    <section class="fcard hm-sec">
+      <div class="lbl">Gesamtvermögen</div>
+      <div class="nw-val num" id="nw-val">–</div>
+      <div class="nw-delta" id="nw-delta"></div>
+      <div class="nw-split" id="nw-split"></div>
+    </section>
+    <section class="fcard hm-sec">
+      <div class="hb-head"><div class="lbl">Monat für Monat · <span id="hb-y"></span></div><div class="nw-range" id="hb-scope" role="group" aria-label="Bereich"><button type="button" data-s="a" class="active">Alles</button><button type="button" data-s="b">Business</button><button type="button" data-s="p">Privat</button></div></div>
+      <div id="hb-body"></div>
+      <div class="an-legend hb-legend" id="hb-legend"></div>
+    </section>
+    <section class="fcard hm-sec home-recap" id="home-recap" hidden></section>
+    <section class="fcard hm-sec"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Alle</button></div><div class="oi-sum" id="home-open-sum"></div><div id="home-open"></div></section>
+    <section class="fcard hm-sec" id="home-where"><div class="row"><h2>Wo dein Geld liegt</h2><button type="button" class="lnk" onclick="showView('konten')">Konten</button></div><div id="where-body"></div></section>
   </div>
   <div class="view fin" id="view-konten">
     <div class="page-header"><div><div class="page-title">Vermögen</div><div class="page-heading">Konten</div></div></div>
@@ -4136,7 +4099,7 @@ const PRIV=(()=>{
 })();
 PRIV.apply();
 /* ---------- Neue Version: holt sich die App selbst ---------- */
-const APP_VER='birdseye-shell-v43';
+const APP_VER='birdseye-shell-v44';
 (()=>{
   let busy=false,last=0;
   const safe=()=>!document.querySelector('.modal-overlay.open')&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
@@ -4209,8 +4172,8 @@ window.WELCOME=(()=>{
     // Hinweis
     const next=Math.min(max,(Math.floor(r/STEP)+1)*STEP),miss=next-r,td=fed.todo||0;
     const a=r>=max?`Jahresziel von <b class="num">${eurW(max)}</b> geschafft`:`Noch <b class="num">${eurW(max-r)}</b> bis zum Jahresziel`;
-    $('wl-note-t').innerHTML=a+(td?` – und <b>${td===1?'1 Sache':td+' Sachen'}</b> ${td===1?'wartet':'warten'} auf dich.`:' – sonst ist alles erledigt.');
-    $('wl-note').classList.toggle('ok',!td);
+    $('wl-note-t').innerHTML=a+'.';
+    $('wl-note').classList.toggle('ok',r>=max);
   }
   function show(){
     const el=$('view-start');if(!el)return;
@@ -5252,22 +5215,7 @@ const BF=(()=>{
     $('home-todo').classList.toggle('done',!todo.length);
     if(window.WELCOME)WELCOME.feed({net:T.net,todo:todo.length});
     {const rc=$('home-recap');if(rc){let h='';try{if(typeof AN!=='undefined')h=AN.recap();}catch(e){console.warn(e);}rc.innerHTML=h;rc.hidden=!h;}}
-    setTimeout(hsSync,0);
-    // Direkter Überblick: ein Monat oder das ganze Jahr
-    {const nD=new Date(),cy=nD.getFullYear(),cm=nD.getMonth();
-      if(monY>cy||(monY===cy&&monM>cm)){monY=cy;monM=cm;}
-      const yy=monY,mm=monP==='m'?monM:null,per=monP==='m'?MONL_H[monM]+(yy!==cy?' '+yy:''):String(yy);
-      $('mon-title').textContent=per;
-      const mr=$('mon-range');mr.style.setProperty('--i',monP==='y'?1:0);mr.querySelectorAll('button').forEach(x=>{x.classList.toggle('active',x.dataset.p===monP);x.setAttribute('aria-pressed',x.dataset.p===monP);});
-      if(!mr.dataset.b){mr.dataset.b=1;mr.querySelectorAll('button').forEach(b=>b.onclick=()=>{monP=b.dataset.p;paintHome();});
-        let x0=null;mr.addEventListener('pointerdown',e=>{x0=e.clientX;});mr.addEventListener('pointerup',e=>{if(x0==null)return;const dx=e.clientX-x0;x0=null;if(Math.abs(dx)>=30){monP=dx>0?'y':'m';paintHome();}});
-        $('mon-prev').onclick=()=>{if(monP==='y')monY--;else{monM--;if(monM<0){monM=11;monY--;}}paintHome();};
-        $('mon-next').onclick=()=>{if(monP==='y')monY++;else{monM++;if(monM>11){monM=0;monY++;}}paintHome();};}
-      const minY=(()=>{let m=cy;tx.forEach(t=>{const y=new Date(t.booked_at).getFullYear();if(y<m)m=y;});(DB('docs')||[]).forEach(d=>{const y=new Date(d.date||0).getFullYear();if(y>2000&&y<m)m=y;});return m;})();
-      $('mon-next').disabled=monP==='y'?yy>=cy:(yy===cy&&monM>=cm);
-      $('mon-prev').disabled=monP==='y'?yy<=minY:(yy<=minY&&monM===0);
-      let h='';try{if(typeof AN!=='undefined'&&AN.glance)h=AN.glance(yy,mm);}catch(e){console.warn(e);}
-      $('home-sum').innerHTML=h||'<div class="empty">Noch keine Bankdaten für diesen Zeitraum</div>';}
+    {const td=document.getElementById('home-todo');if(td)td.hidden=td.classList.contains('done');}
     // Offene Rechnungen
     const list=oi.slice().sort((a,b)=>day(b.date||0)-day(a.date||0));
     const oiSum=list.reduce((s,d)=>s+Number(d.total||0),0);
@@ -5454,29 +5402,8 @@ const BF=(()=>{
   const t0=setInterval(()=>{if(BSync.user&&BSync.sb){clearInterval(t0);load(true).then(()=>{if(currentView==='home'||currentView==='start')paintHome();if(currentView==='konten')paintKonten();if(currentView==='settings')paintConn();});}},700);
 
   const gid=id=>document.getElementById(id);
-  function todoX(k){const r=DBo('rules')||{};r.todoX=r.todoX||{};r.todoX[k]=Date.now();SET('rules',r);paintHome();hsSync();}
-  /* ---------- Übersicht als Wischleiste ---------- */
-  function hsSync(){
-    hsInit();const tr=gid('hs-track');if(!tr)return;
-    const td=gid('home-todo');if(td)td.hidden=td.classList.contains('done');
-    const sl=[...tr.querySelectorAll('.hs-slide')].filter(x=>!x.hidden),dots=gid('hs-dots');
-    dots.innerHTML=sl.map((x,i)=>`<button type="button" role="tab" aria-label="${esc(x.dataset.h||'Seite '+(i+1))}" data-i="${i}"></button>`).join('');
-    dots.querySelectorAll('button').forEach(b=>b.onclick=()=>hsGo(+b.dataset.i));
-    hsMark();
-  }
-  function hsList(){return [...gid('hs-track').querySelectorAll('.hs-slide')].filter(x=>!x.hidden);}
-  function hsCur(){const tr=gid('hs-track'),sl=hsList(),x=tr.scrollLeft;let best=0,bd=1e9;sl.forEach((e,i)=>{const d=Math.abs(e.offsetLeft-tr.offsetLeft-x-parseFloat(getComputedStyle(tr).scrollPaddingLeft||0));if(d<bd){bd=d;best=i;}});return best;}
-  function hsGo(i){const tr=gid('hs-track'),sl=hsList();i=Math.max(0,Math.min(sl.length-1,i));const e=sl[i];if(!e)return;tr.scrollTo({left:e.offsetLeft-tr.offsetLeft-(parseFloat(getComputedStyle(tr).scrollPaddingLeft)||0),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
-  function hsMark(){const tr=gid('hs-track');if(!tr)return;const i=hsCur(),n=hsList().length,end=tr.scrollLeft+tr.clientWidth>=tr.scrollWidth-4;
-    {const L=tr.getBoundingClientRect().left,Rr=L+tr.clientWidth;let h=0;hsList().forEach(e=>{const b=e.getBoundingClientRect();const vis=Math.min(b.right,Rr)-Math.max(b.left,L);if(vis>b.width*.5)h=Math.max(h,e.offsetHeight);});if(h)tr.style.height=(h+28)+'px';}
-    gid('hs-dots').querySelectorAll('button').forEach((b,j)=>{b.classList.toggle('on',j===i);b.setAttribute('aria-selected',j===i);});
-    gid('hs-prev').disabled=tr.scrollLeft<4;gid('hs-next').disabled=end||i>=n-1;}
-  let hsOk=false;function hsInit(){if(hsOk)return;const tr=gid('hs-track');if(!tr)return;hsOk=true;let raf=0;
-    tr.addEventListener('scroll',()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(hsMark);},{passive:true});
-    gid('hs-prev').onclick=()=>hsGo(hsCur()-1);gid('hs-next').onclick=()=>hsGo(hsCur()+1);
-    tr.addEventListener('keydown',e=>{if(e.target!==tr)return;if(e.key==='ArrowRight'){e.preventDefault();hsGo(hsCur()+1);}if(e.key==='ArrowLeft'){e.preventDefault();hsGo(hsCur()-1);}});
-    window.addEventListener('resize',()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(hsMark);});}
-  return {todoX,hsSync,hsGo,load,setAmexBal,openAcc,openInv,kursNow,assignTrade,unassignTrade,setQty,refreshDepot,importAmex,importAmexFile,amexBtn,amexSnooze,clearAmex,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;bank=t;tx=build();loadedAt=Date.now();},amexCovers,amexInfo,openTrades:()=>openTrades(depotA())}};
+  function todoX(k){const r=DBo('rules')||{};r.todoX=r.todoX||{};r.todoX[k]=Date.now();SET('rules',r);paintHome();}
+  return {todoX,load,setAmexBal,openAcc,openInv,kursNow,assignTrade,unassignTrade,setQty,refreshDepot,importAmex,importAmexFile,amexBtn,amexSnooze,clearAmex,assetFromTx,setDep,linkDepot,unlinkDepot,importN26,importN26File,csvBtn,data:()=>({tx,state}),renderHome,renderKonten,renderConn,addAsset,updAsset,delAsset,syncNow,_t:{internal,pending,isDepotTx,isInvest,isAssetTx,assetVal,totals,netAt,month,bankParts,set:(s,t)=>{state=s;bank=t;tx=build();loadedAt=Date.now();},amexCovers,amexInfo,openTrades:()=>openTrades(depotA())}};
 })();
 // ?n26=ok aus der Adresszeile entfernen
 if(/[?&]n26=/.test(location.search)){const u=new URL(location.href);const ok=u.searchParams.get('n26')==='ok';u.searchParams.delete('n26');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);if(ok)setTimeout(()=>toast('N26 verbunden ✓','success'),800);}
@@ -5739,7 +5666,7 @@ const AN=(()=>{
     body.querySelectorAll('[data-lall]').forEach(e=>e.onclick=()=>{lAll=true;paint();});
     body.querySelectorAll('[data-gocat2]').forEach(e=>e.onclick=()=>{aview='k';selCat=e.dataset.gocat2;scrollCat=true;paint();});
     body.querySelectorAll('[data-rdone]').forEach(e=>e.onclick=()=>{revDone=!revDone;paint();});
-    body.querySelectorAll('[data-gocat]').forEach(e=>e.onclick=()=>{tab='ausgaben';aview='k';selCat=e.dataset.gocat;scrollCat=true;P={y:now.getFullYear(),m:null};render();});
+    body.querySelectorAll('[data-gocat]').forEach(e=>e.onclick=()=>{tab='ausgaben';aview='k';selCat=e.dataset.gocat;scrollCat=true;render();});
     body.querySelectorAll('[role=button]').forEach(e=>{if(!e.onkeydown)e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();e.click();}};});
     body.querySelectorAll('[data-rall]').forEach(e=>e.onclick=()=>{revAll=!revAll;paint();});
     if(tab==='cashflow')bindBars();
@@ -5850,7 +5777,11 @@ const AN=(()=>{
     const bigCard=`<section class="fcard" id="an-big"><div class="row"><h2>Größte Ausgaben</h2><a href="#" class="lnk" data-gob="out">Alle Buchungen</a></div>${big.length?big.map(t=>`<div class="line an-li" data-tx="${esc(t.id)}" role="button" tabindex="0"><div class="an-li-l"><div class="an-li-n">${esc(name(t))}</div><div class="an-li-s"><span>${dt(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})} · ${esc(srcN(t))}</span><button type="button" class="an-ctag" data-gocat="${esc(cat(t))}">${esc(cat(t))}</button></div></div><span class="num an-li-v">− ${eur(Math.abs(t.amount))}</span></div>`).join(''):'<div class="empty">Keine Ausgaben in diesem Zeitraum</div>'}</section>`;
     const GOAL=100000,rv=(DB('docs')||[]).filter(d=>d.type==='invoice'&&d.status==='paid'&&new Date(d.paidDate||d.date).getFullYear()===y).reduce((a,d)=>a+(+d.total||0),0),gp=rv/GOAL*100;
     const goal=sc==='p'?'':`<section class="fcard an-wide an-goal" id="an-goal" role="button" tabindex="0" data-goin="1"><div class="an-goal-h"><div><div class="lbl">Jahresziel ${y} · bezahlte Rechnungen</div><div class="an-goal-v"><b class="num">${Math.round(gp)} %</b><span class="num">${eur(rv)} von ${eur(GOAL)}</span></div></div><span class="muted an-goal-s">${rv>=GOAL?'geschafft · '+eur(rv-GOAL)+' drüber':'noch '+eur(GOAL-rv)}</span></div><div class="an-goal-t"><i style="width:${Math.min(100,gp).toFixed(1)}%"></i></div></section>`;
-    return `${tiles}<div class="an-grid">${goal}${barsCard}${income(y,m,I,ein)}${bigCard}</div>`;
+    const cats=byCat(O).filter(c=>c[1]>0),COL=['#e8673c','#f0a35c','#5b8def','#3ecf8e','#b48cf0'],top=cats.slice(0,5),rest=cats.slice(5).reduce((a,c)=>a+c[1],0);
+    const segs=top.map((c,i)=>({n:c[0],v:c[1],col:COL[i]}));if(rest>0.5)segs.push({n:'Sonstiges',v:rest,col:'#7d8796',rest:true});
+    const tot=segs.reduce((a,x)=>a+x.v,0)||1;
+    const split=`<section class="fcard an-wide" id="an-split"><div class="row"><h2>Wofür das Geld rausging</h2><a href="#" class="lnk" data-go="ausgaben">Kategorien</a></div>${segs.length?`<div class="hg-bar" aria-hidden="true">${segs.map(x=>`<i style="flex:${x.v.toFixed(2)};background:${x.col}"></i>`).join('')}</div><div class="hg-leg">${segs.map(x=>`<div class="hg-c"${x.rest?'':` role="button" tabindex="0" data-gocat="${esc(x.n)}"`}><i style="background:${x.col}"></i><span>${esc(x.n)}</span><b class="num">${eur(x.v)}</b><em>${Math.round(x.v/tot*100)} %</em></div>`).join('')}</div>`:'<div class="empty">Keine Ausgaben in diesem Zeitraum</div>'}</section>`;
+    return `${tiles}<div class="an-grid">${split}${bigCard}${income(y,m,I,ein)}${barsCard}${goal}</div>`;
   }
   function zuordnen(){
     return review(P.y,P.m)||`<div class="fcard"><div class="empty">Alles zugeordnet – nichts zu tun in diesem Zeitraum.</div></div>`;
