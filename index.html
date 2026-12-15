@@ -4157,7 +4157,7 @@ const PRIV=(()=>{
 })();
 PRIV.apply();
 /* ---------- Neue Version: holt sich die App selbst ---------- */
-const APP_VER='birdseye-shell-v51';
+const APP_VER='birdseye-shell-v52';
 (()=>{
   let busy=false,last=0;
   const safe=()=>!document.querySelector('.modal-overlay.open')&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
@@ -5479,9 +5479,10 @@ const AN=(()=>{
   let bdir='all',bq='',bAll=false;
   let aview=(()=>{try{return localStorage.getItem('bs_aview')==='k'?'k':'l';}catch(e){return 'l';}})(),lcat=null,lAll=false;
 
-  /* Auszahlungen von YouTube/AdSense (Google Ireland) sind Business-Einnahmen, keine Erstattung von „Software“ */
-  const PAYOUT=/adsense|youtube|google ireland/i;
-  const payout=t=>t.amount>0&&PAYOUT.test([t.counterparty,t.reference,t.description].join(' '));
+  /* Creator-Auszahlungen (YouTube/AdSense über Google Ireland, Epidemic Sound) sind Business-Einnahmen, keine Erstattung von „Software“.
+     payout(t) liefert den Namen der Quelle oder ''. */
+  const PAYOUTS=[['YouTube',/adsense|youtube|google ireland/i],['Epidemic Sound',/epidemic sound/i]];
+  const payout=t=>{if(!(t.amount>0))return '';const s=[t.counterparty,t.reference,t.description].join(' ');for(const [n,re] of PAYOUTS)if(re.test(s))return n;return '';};
   /* ---------- Kategorien ---------- */
   const CATS=[
     ['Amex-Abrechnung',/american express|\bamex\b/i],
@@ -5533,7 +5534,7 @@ const AN=(()=>{
   function cat(t){const m=mc();let v=m.c.get(t);if(v===undefined){v=cat0(t);m.c.set(t,v);}return v;}
   function cat0(t){
     {const jb=(R().job||{})[t.id];if(jb){const j=jobById(jb);if(j)return j.name;}}
-    if(payout(t))return 'YouTube';
+    {const po=payout(t);if(po)return po;}
     const r=R().cat,k=key(t);
     if(r[k])return r[k];
     if(t.source==='n26'&&t.sub==='BOOK'&&!(t.counterparty||'').trim())return 'Überweisungen an Personen';
@@ -6175,7 +6176,7 @@ const AN=(()=>{
     paint();
   }
   /* Wer gezahlt hat: Kunde aus der Rechnung, sonst Name der Buchung */
-  const payer=t=>{if(draw(t))return 'Auszahlung aus dem Business';if(payout(t))return 'YouTube';const x=invMatch().get(t.id);return x&&x.d.clientName?x.d.clientName:name(t);};
+  const payer=t=>{if(draw(t))return 'Auszahlung aus dem Business';{const po=payout(t);if(po)return po;}const x=invMatch().get(t.id);return x&&x.d.clientName?x.d.clientName:name(t);};
   function income(y,m,I,ein){
     const by={};I.forEach(t=>{const n=payer(t);by[n]=(by[n]||0)+Math.abs(t.amount);});
     const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),pv=privIn(y,m).reduce((s,t)=>s+t.amount,0);
@@ -6192,7 +6193,7 @@ const AN=(()=>{
     const list=rows.map(([n,ts,v])=>{const open=selSrc==='c:'+n;
       return `<div class="an-cat${open?' sel':''}" data-src="${esc('c:'+n)}" role="button" tabindex="0"><div class="row"><span>${esc(n)} <em class="muted">${ts.length}×</em></span><b class="num">${eur(v)}</b></div><div class="an-track in"><i style="width:${Math.max(2,v/(rows[0][2]||1)*100)}%"></i></div></div>`+
         (open?`<div class="an-srcl">${sortTx(ts).map(t=>`<div class="line"><div><div style="font-weight:600" class="num">${eur(Math.abs(t.amount),2)}</div><div class="muted" style="font-size:12px">${fd(t)} · ${srcN(t)}${draw(t)?' · von Wise an dich':t.reference?' · '+esc(String(t.reference).slice(0,60)):''}</div></div>${draw(t)||biz(t)||byAcc(t)?'':`<button type="button" class="btn btn-ghost btn-sm" data-biz="${esc(t.id)}">Geschäftlich</button>`}</div>`).join('')}</div>`:'');}).join('');
-    const T4=sc==='a'?`${tile('Reingekommen',eur(ein),'alle Konten','pos','data-scroll="an-kunden"')}${tile('Geschäftlich',eur(rech),'Rechnungen und YouTube','','data-sw="b" data-t="einnahmen"')}${tile('Sonst eingegangen',eur(ein-rech),'Familie, Rückzahlungen …','','data-scroll="an-kunden"')}`:`${tile('Einkommen',eur(ein),'privat','pos','data-scroll="an-kunden"')}${tile('Ausgezahlt aus dem Business',eur(dr),'Wise → N26','','data-sw="b"')}${tile('Sonst eingegangen',eur(ein-dr),'Familie, Cashback, Rückzahlungen …','','data-scroll="an-kunden"')}`;
+    const T4=sc==='a'?`${tile('Reingekommen',eur(ein),'alle Konten','pos','data-scroll="an-kunden"')}${tile('Geschäftlich',eur(rech),'Rechnungen, YouTube, Epidemic Sound','','data-sw="b" data-t="einnahmen"')}${tile('Sonst eingegangen',eur(ein-rech),'Familie, Rückzahlungen …','','data-scroll="an-kunden"')}`:`${tile('Einkommen',eur(ein),'privat','pos','data-scroll="an-kunden"')}${tile('Ausgezahlt aus dem Business',eur(dr),'Wise → N26','','data-sw="b"')}${tile('Sonst eingegangen',eur(ein-dr),'Familie, Cashback, Rückzahlungen …','','data-scroll="an-kunden"')}`;
     return `<div class="an-tiles">${T4}</div>
       <div class="an-grid"><section class="fcard an-wide" id="an-kunden"><div class="row"><h2>${sc==='a'?'Woher das Geld kommt':'Woher dein Einkommen kommt'}</h2><div class="row-r">${sortCtl()}<a href="#" class="lnk" data-go="cashflow">← Überblick</a></div></div><div class="an-cats" style="margin-top:8px">${list||'<div class="empty">Nichts eingegangen in diesem Zeitraum</div>'}</div><div class="muted an-hint">Antippen zeigt die einzelnen Eingänge.${P.y<ACC_FROM?' War etwas eine Zahlung für einen Job ohne Rechnung in der App, tippe auf „Geschäftlich“.':''}</div></section></div>`;
   }
@@ -6206,7 +6207,7 @@ const AN=(()=>{
     const rows=Object.entries(by).map(([n,ts])=>[n,ts,ts.reduce((s,t)=>s+t.amount,0)]).sort((a,b)=>b[2]-a[2]);
     const list=rows.map(([n,ts,v])=>{const open=selSrc==='c:'+n;
       return `<div class="an-cat${open?' sel':''}" data-src="${esc('c:'+n)}" role="button" tabindex="0"><div class="row"><span>${esc(n)} <em class="muted">${ts.length} Zahlung${ts.length===1?'':'en'}</em></span><b class="num">${eur(v)}</b></div><div class="an-track in"><i style="width:${Math.max(2,v/(rows[0][2]||1)*100)}%"></i></div></div>`+
-        (open?`<div class="an-srcl">${sortTx(ts).map(t=>{const x=IM.get(t.id);return `<div class="line"><div><div style="font-weight:600" class="num">${eur(t.amount,2)}</div><div class="muted" style="font-size:12px">${fd(t)} · ${srcN(t)}${x?` · Rechnung ${esc(x.d.number)}${x.diff>0.005?` · <span class="neg">${eur(x.diff,2)} weniger als berechnet</span>`:''}`:payout(t)?' · YouTube-Auszahlung':` · von dir als geschäftlich markiert · <a href="#" class="an-nofix" data-biz="${esc(t.id)}">wieder privat</a>`}</div></div></div>`;}).join('')}</div>`:'');}).join('');
+        (open?`<div class="an-srcl">${sortTx(ts).map(t=>{const x=IM.get(t.id);return `<div class="line"><div><div style="font-weight:600" class="num">${eur(t.amount,2)}</div><div class="muted" style="font-size:12px">${fd(t)} · ${srcN(t)}${x?` · Rechnung ${esc(x.d.number)}${x.diff>0.005?` · <span class="neg">${eur(x.diff,2)} weniger als berechnet</span>`:''}`:payout(t)?' · Auszahlung '+payout(t):` · von dir als geschäftlich markiert · <a href="#" class="an-nofix" data-biz="${esc(t.id)}">wieder privat</a>`}</div></div></div>`;}).join('')}</div>`:'');}).join('');
     // Abgleich mit dem Rechnungsportal
     const pdSum=pd.reduce((s,d)=>s+Number(d.total||0),0);
     const hit=new Map();IM.forEach((v,id)=>hit.set(v.d.id,{...v,t:T().find(t=>t.id===id)}));
@@ -6215,7 +6216,7 @@ const AN=(()=>{
     const abg=pd.length?`<section class="fcard"><h2>Abgleich mit dem Rechnungsportal</h2><div class="an-recon" style="margin-top:8px"><div class="row"><span>Laut Rechnungsportal bezahlt <em class="muted">${pd.length} Rechnung${pd.length===1?'':'en'}</em></span><b class="num">${eur(pdSum,2)}</b></div><div class="row"><span>Davon auf dem Konto eingegangen</span><b class="num">${eur(recv,2)}</b></div>${diffs.map(d=>{const x=hit.get(d.id);return `<div class="an-note">${x?`Rechnung ${esc(d.number)} · ${esc(d.clientName)}: ${eur(x.t.amount,2)} statt ${eur(Number(d.total),2)} eingegangen (${eur(x.diff,2)} weniger)`:`Rechnung ${esc(d.number)} · ${esc(d.clientName)} (${eur(Number(d.total),2)}): kein passender Zahlungseingang gefunden`}</div>`;}).join('')}</div></section>`:'';
     const priv=PV.length?`<section class="fcard an-wide" id="an-priv"><div class="row"><h2>Privat eingegangen</h2><div class="row-r">${sortCtl()}<b class="num">${eur(pv)}</b></div></div><div class="muted" style="font-size:13px;margin:4px 0 6px">Keiner Rechnung zuzuordnen, zählt deshalb nicht als Einnahme, nur im Gesamtvermögen. War etwas doch geschäftlich, z. B. ohne Rechnung in der App, tippe auf „Geschäftlich“.</div>
       ${PV.slice(0,40).map(t=>`<div class="line"><div><div style="font-weight:600">${esc(name(t))}</div><div class="muted" style="font-size:12px">${fd(t)} · ${srcN(t)}${t.reference?' · '+esc(String(t.reference).slice(0,60)):''}</div></div><div class="an-txr"><span class="num" style="font-weight:600">${eur(t.amount,2)}</span><button type="button" class="btn btn-ghost btn-sm" data-biz="${esc(t.id)}">Geschäftlich</button></div></div>`).join('')}${PV.length>40?`<div class="muted an-hint">und ${PV.length-40} weitere</div>`:''}</section>`:'';
-    return `<div class="an-tiles">${tile('Einnahmen',eur(ein),'nur Geschäft · Rechnungen und YouTube','pos','data-scroll="an-kunden"')}${tile('Rechnungen bezahlt',String(pd.length),pd.length?eur(pdSum)+' laut Portal':'im Zeitraum','','onclick="BF.openInv(\'paid\')"')}${tile('Privat eingegangen',eur(pv),'zählt nicht als Einnahme','',PV.length?'data-scroll="an-priv"':'')}</div>
+    return `<div class="an-tiles">${tile('Einnahmen',eur(ein),'nur Geschäft · Rechnungen, YouTube, Epidemic Sound','pos','data-scroll="an-kunden"')}${tile('Rechnungen bezahlt',String(pd.length),pd.length?eur(pdSum)+' laut Portal':'im Zeitraum','','onclick="BF.openInv(\'paid\')"')}${tile('Privat eingegangen',eur(pv),'zählt nicht als Einnahme','',PV.length?'data-scroll="an-priv"':'')}</div>
       <div class="an-grid"><section class="fcard${abg?'':' an-wide'}" id="an-kunden"><div class="row"><h2>Nach Kunde</h2><div class="row-r">${sortCtl()}<a href="#" class="lnk" data-go="cashflow">← Überblick</a></div></div><div class="an-cats" style="margin-top:8px">${list||'<div class="empty">Keine Geschäftseinnahmen in diesem Zeitraum</div>'}</div><div class="muted an-hint">Kunde antippen zeigt die einzelnen Zahlungen mit Rechnungsnummer.</div></section>${abg}${priv}</div>`;
   }
   function review(y,m){
