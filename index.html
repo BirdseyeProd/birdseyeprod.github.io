@@ -1203,13 +1203,8 @@ tr.dash-allpaid td span{display:block;margin-top:4px;font-size:12px;font-weight:
       <div class="nw-delta" id="nw-delta"></div>
       <div class="nw-split" id="nw-split"></div>
     </section>
-    <section class="fcard hm-sec">
-      <div class="hb-head"><div class="lbl">Monat für Monat · <span id="hb-y"></span></div><div class="nw-range" id="hb-scope" role="group" aria-label="Bereich"><button type="button" data-s="a" class="active">Alles</button><button type="button" data-s="b">Business</button><button type="button" data-s="p">Privat</button></div></div>
-      <div id="hb-body"></div>
-      <div class="an-legend hb-legend" id="hb-legend"></div>
-    </section>
-    <section class="fcard hm-sec home-recap" id="home-recap" hidden></section>
     <section class="fcard hm-sec"><div class="row" style="margin-bottom:4px"><h2>Offene Rechnungen</h2><button type="button" class="lnk" onclick="showView('invoices')">Alle</button></div><div class="oi-sum" id="home-open-sum"></div><div id="home-open"></div></section>
+    <section class="fcard hm-sec home-recap" id="home-recap" hidden></section>
     <section class="fcard hm-sec" id="home-where"><div class="row"><h2>Wo dein Geld liegt</h2><button type="button" class="lnk" onclick="showView('konten')">Konten</button></div><div id="where-body"></div></section>
   </div>
   <div class="view fin" id="view-konten">
@@ -4099,7 +4094,7 @@ const PRIV=(()=>{
 })();
 PRIV.apply();
 /* ---------- Neue Version: holt sich die App selbst ---------- */
-const APP_VER='birdseye-shell-v44';
+const APP_VER='birdseye-shell-v45';
 (()=>{
   let busy=false,last=0;
   const safe=()=>!document.querySelector('.modal-overlay.open')&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
@@ -4424,9 +4419,6 @@ body.dark .home-logo{filter:brightness(0) invert(1) opacity(.92)}
 .hb-head{display:flex;align-items:center;justify-content:space-between;gap:10px 12px;flex-wrap:wrap}
 @media (max-width:700px){.hb-head .nw-range{width:100%;order:0}.hb-head .nw-range button{flex:1}}
 .hb-head .nw-range{background:var(--bg);border-radius:12px;padding:3px;box-shadow:var(--sh-in-sm)}
-#hb-body .an-plot{margin-top:6px}
-@media (pointer:coarse){#hb-body .an-plot{touch-action:pan-x pan-y}}
-.hb-legend{justify-content:flex-start;margin-top:2px}
 .nw-range button{border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:5px 10px;border-radius:10px;cursor:pointer}
 .nw-range button.active{color:var(--orange);background:var(--bg);box-shadow:var(--sh-in-sm)}
 .nw-chart{width:100%;height:140px;display:block}
@@ -5178,11 +5170,6 @@ const BF=(()=>{
       const pct=base?d30/Math.abs(base)*100:0;
       $('nw-delta').innerHTML=`<span class="num ${d30>=0?'pos':'neg'}" style="font-weight:600">${signEur(d30)} (${(pct>=0?'+':'−')+Math.abs(pct).toLocaleString('de-DE',{maximumFractionDigits:1})} %)</span><span class="muted">seit 30 Tagen</span>`;
     }else $('nw-delta').innerHTML='<span class="muted">Verlauf erscheint, sobald Kontodaten geladen sind</span>';
-    {const yb=$('hb-y');if(yb)yb.textContent=new Date().getFullYear();
-     document.querySelectorAll('#hb-scope button').forEach(b=>b.classList.toggle('active',b.dataset.s===hbS));
-     const li=hbS==='b'?'Rechnungen':hbS==='p'?'Einkommen':'Reingekommen',lo=hbS==='b'?'Kosten':hbS==='p'?'Ausgaben':'Ausgegeben';
-     $('hb-legend').innerHTML=`<span><i style="background:var(--green)"></i>${li}</span><span><i style="background:var(--orange)"></i>${lo}</span><span><i class="an-dash"></i>Ø ${li}</span>`;
-     try{if(typeof AN!=='undefined')AN.homeBars($('hb-body'),hbS);}catch(e){console.warn(e);}}
     // Sync-Zeile
     const w=state.wise||{},n=state.n26||{};
     const err=w.last_error||n.last_error;
@@ -5238,8 +5225,6 @@ const BF=(()=>{
     scrubData={pts,ys:pts.map(Y),N,T,from:now-range*DAY,now,range,cache:new Map()};hideScrub();
     svg.innerHTML=`<defs><linearGradient id="nwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8673C" stop-opacity=".22"/><stop offset="1" stop-color="#E8673C" stop-opacity="0"/></linearGradient></defs><path d="${fill}" fill="url(#nwg)"/><path d="${d}" fill="none" stroke="#E8673C" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
   }
-  let hbS=(()=>{try{const v=localStorage.getItem('bs_hb2');return v==='p'||v==='b'?v:'a';}catch(e){return 'a';}})();
-  document.addEventListener('click',e=>{const b=e.target.closest('#hb-scope button');if(!b)return;hbS=b.dataset.s==='p'||b.dataset.s==='b'?b.dataset.s:'a';try{localStorage.setItem('bs_hb2',hbS);}catch(x){}paintHome();});
 
   /* Wert im Verlauf: Maus darüberfahren (Laptop) bzw. Finger halten/streichen (Handy) */
   let scrubData=null;
@@ -5781,7 +5766,7 @@ const AN=(()=>{
     const segs=top.map((c,i)=>({n:c[0],v:c[1],col:COL[i]}));if(rest>0.5)segs.push({n:'Sonstiges',v:rest,col:'#7d8796',rest:true});
     const tot=segs.reduce((a,x)=>a+x.v,0)||1;
     const split=`<section class="fcard an-wide" id="an-split"><div class="row"><h2>Wofür das Geld rausging</h2><a href="#" class="lnk" data-go="ausgaben">Kategorien</a></div>${segs.length?`<div class="hg-bar" aria-hidden="true">${segs.map(x=>`<i style="flex:${x.v.toFixed(2)};background:${x.col}"></i>`).join('')}</div><div class="hg-leg">${segs.map(x=>`<div class="hg-c"${x.rest?'':` role="button" tabindex="0" data-gocat="${esc(x.n)}"`}><i style="background:${x.col}"></i><span>${esc(x.n)}</span><b class="num">${eur(x.v)}</b><em>${Math.round(x.v/tot*100)} %</em></div>`).join('')}</div>`:'<div class="empty">Keine Ausgaben in diesem Zeitraum</div>'}</section>`;
-    return `${tiles}<div class="an-grid">${split}${bigCard}${income(y,m,I,ein)}${barsCard}${goal}</div>`;
+    return `${tiles}<div class="an-grid">${barsCard}${split}${bigCard}${income(y,m,I,ein)}${goal}</div>`;
   }
   function zuordnen(){
     return review(P.y,P.m)||`<div class="fcard"><div class="empty">Alles zugeordnet – nichts zu tun in diesem Zeitraum.</div></div>`;
