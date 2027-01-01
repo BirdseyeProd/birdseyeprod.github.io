@@ -4937,7 +4937,7 @@ const BF=(()=>{
     if(t.id&&pairs().has(t.id))return true;
     if(OWN.test(t.counterparty||''))return true;
     if(isInvest(t))return true; // Krypto-Plattformen: Investment, keine Ausgabe oder Einnahme
-    if(t.source!=='amex'&&/american express|\bamex\b/i.test([t.counterparty,t.reference,t.description].join(' '))&&amexCovers(t))return true; // Einzelumsätze importiert → Abbuchung ist nur die Begleichung
+    if(t.source!=='amex'&&isAmexTx(t)&&amexCovers(t))return true; // Einzelumsätze importiert → Abbuchung ist nur die Begleichung
     return false;
   }
   /* Ein- und Auszahlungen Depot: im Depot-Eintrag als Buchungs-IDs hinterlegt */
@@ -5067,16 +5067,28 @@ const BF=(()=>{
     const last=ch.reduce((m,r)=>r.d>m?r.d:m,''),first=ch.reduce((m,r)=>!m||r.d<m?r.d:m,'');
     axInfoC={raw,v:{n:ch.length,months,last,first,pays:rows.filter(r=>r.pay)}};return axInfoC.v;
   }
+  const AMEXRE=/american express|\bamex\b/i,isAmexTx=t=>AMEXRE.test([t.counterparty,t.reference,t.description].join(' '));
+  function nextMonth(d){const [y,m,t]=d.split('-').map(Number),last=new Date(Date.UTC(y,m+1,0)).getUTCDate();return new Date(Date.UTC(y,m,Math.min(t,last))).toISOString().slice(0,10);}
+  /* Amex-Abbuchungen bei N26, die im Amex-Export noch nicht als Zahlung stehen: gleichen die Karte sofort aus */
+  function amexDebits(){
+    const pays=axAll().filter(r=>r.pay);
+    return bank.filter(t=>t.source==='n26'&&t.amount&&t.booked_at&&isAmexTx(t)).map(t=>({d:String(t.booked_at).slice(0,10),a:t.amount,n:t.counterparty||'',pay:1}))
+      .filter(x=>!pays.some(p=>Math.abs(p.a-x.a)<0.01&&Math.abs(day(p.d)-day(x.d))<=10*DAY));
+  }
   /* Noch nicht getilgt: alle Umsätze nach dem Abrechnungstag, der mit der letzten Zahlung beglichen wurde.
      Den Abrechnungstag erkennt man an der Monatsgebühr, die Amex genau dann bucht. */
   function amexOpen(){
-    const rows=axAll(),M=DBo('rules').amexBal;
-    /* Saldo laut Amex-App als Anker: danach importierte Umsätze und Zahlungen werden fortgeschrieben */
-    if(M&&isFinite(Number(M.v))&&M.at){const after=rows.filter(r=>r.d>M.at);return {v:Math.round((Number(M.v)+after.reduce((s,r)=>s+r.a,0))*100)/100,since:M.at,manual:true,n:after.length};}
-    if(!rows.some(r=>!r.pay))return null;
-    const pays=rows.filter(r=>r.pay&&r.a<0).map(r=>r.d).sort(),lastPay=pays[pays.length-1]||'';
+    const rows=axAll().concat(amexDebits()),M=DBo('rules').amexBal;
+    /* Saldo laut Amex-App als Anker: danach importierte Umsätze und Zahlungen werden fortgeschrieben.
+       Ist mehr bezahlt als der Anker hergibt, war er unvollständig: dann zählen nur noch die Umsätze. */
+    if(M&&isFinite(Number(M.v))&&M.at){const after=rows.filter(r=>r.d>M.at),v=Math.round((Number(M.v)+after.reduce((s,r)=>s+r.a,0))*100)/100;if(v>=0||!after.some(r=>r.pay))return {v,since:M.at,manual:true,n:after.length};}
+    if(!M&&!rows.some(r=>!r.pay))return null;
+    const back=rows.filter(r=>r.pay&&r.a>0); // zurückgegebene Lastschriften begleichen nichts
+    const pays=rows.filter(r=>r.pay&&r.a<0&&!back.some(b=>b.d>=r.d&&Math.abs(b.a+r.a)<0.01)).map(r=>r.d).sort(),lastPay=pays[pays.length-1]||'';
     const fees=rows.filter(r=>!r.pay&&/monatsgeb|jahresgeb|annual fee|monthly fee/i.test(r.n)).map(r=>r.d).sort().filter(d=>!lastPay||d<=lastPay);
-    const cut=fees.length?fees[fees.length-1]:lastPay;
+    let cut=fees.length?fees[fees.length-1]:lastPay;
+    /* Abbuchung bei N26 da, neuer Export noch nicht: Abrechnungstag monatsweise bis vor die Zahlung weiterzählen */
+    if(fees.length)for(let n=nextMonth(cut);n<=lastPay;n=nextMonth(cut))cut=n;
     const open=rows.filter(r=>!r.pay&&(!cut||r.d>cut));
     return {v:Math.max(0,Math.round(open.reduce((s,r)=>s+r.a,0)*100)/100),since:cut,n:open.length};
   }
